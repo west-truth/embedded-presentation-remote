@@ -13,7 +13,6 @@ from pathlib import Path
 from audio import SpeechRecognizer
 from decision_client import get_command
 from digits import DigitRecognizer
-from live_speech import LiveEnglishRecognizer
 
 MODEL_DIR = Path(__file__).resolve().parents[1] / "model"
 
@@ -36,13 +35,12 @@ def launch(run_remote):
     modes.add_argument("--digits", action="store_true")
     modes.add_argument("--slide-commands", action="store_true", help="영어 숫자, next, previous")
     modes.add_argument("--local", action="store_true", help="Pi에서 한국어 명령과 발표 제목 찾기")
-    modes.add_argument("--natural", choices=("kev", "gemma", "gemini", "gemini-text", "flash-lite", "jev",
+    modes.add_argument("--natural", choices=("gemini", "gemini-text", "flash-lite", "jev",
                                            "jev-tools", "gemini-decisions-tools"),
                        nargs="?", const="gemini",
                        help="gemini: 원음 Decisions, flash-lite: 원음 Flash-Lite, jev-tools: STT+Jev, "
                             "gemini-decisions-tools: STT+Gemini Decisions")
     parser.add_argument("--pdf", type=Path, help="MuPDF에서 사용할 발표 자료")
-    parser.add_argument("--stream", action="store_true")
     parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--threads", type=int)
     parser.add_argument("--alsa-device", default="plughw:CARD=Device,DEV=0")
@@ -58,13 +56,11 @@ def launch(run_remote):
                                  else ["--pages", "30", "--language", "en", "--digits"])
     else:
         args = parser.parse_args()
-    if args.stream and args.natural in ("gemini", "flash-lite"):
-        parser.error("Gemini 원음 모드는 --stream을 사용하지 않습니다.")
     if not 0 <= args.decision_min_confidence <= 1:
         parser.error("--decision-min-confidence는 0~1이어야 합니다.")
     args.voice_tools = None
     text_tools = args.natural in ("jev-tools", "gemini-decisions-tools")
-    if text_tools and (args.language != "ko" or args.stream):
+    if text_tools and args.language != "ko":
         parser.error(f"{args.natural}는 한국어 버튼 녹음 모드입니다.")
     if args.local or text_tools or args.natural in ("gemini", "gemini-text", "flash-lite"):
         if args.local and args.language != "ko":
@@ -111,8 +107,6 @@ def launch(run_remote):
         parser.error("Use --language en with --digits")
     if args.slide_commands and args.language != "en":
         parser.error("Use --language en with --slide-commands")
-    if args.stream and (not args.natural or args.language != "en"):
-        parser.error("Use --language en --natural MODEL with --stream")
     if args.voice_tools is not None:
         try:
             if text_tools and args.parse is None and args.send_page is None:
@@ -143,8 +137,6 @@ def launch(run_remote):
         return
     if args.digits or args.slide_commands:
         model = DigitRecognizer(args.model_dir, args.language, slide_commands=args.slide_commands)
-    elif args.stream:
-        model = LiveEnglishRecognizer(args.model_dir)
     else:
         model = SpeechRecognizer(args.model_dir, args.threads, args.pages, args.language)
     if args.recognize_wav is not None:

@@ -95,23 +95,8 @@ API 키는 `GEMINI_API_KEY` 또는 `~/.config/voice-remote/gemini.key`에서 읽
 현재/최근 쪽은 MuPDF 창 제목을 0.5초마다 관찰한다.
 [Google Decisions API](https://aistudio.google.com/docs/decisions-api)
 
-### 이전 PC 자연어 모드
-
-테스트 창에서 **영어 자연어 · Gemma (PC)** 또는 **영어 자연어 · Kev (PC)**를 고르고 **음성 테스트 시작**을 누른다. 버튼을 누르고 LED가 켜졌을 때 `Next slide, thanks` 또는 `Can you bring up page four real quick?`라고 말하고 뗀다. 다음 장, 이전 장, 지정한 쪽으로 이동할 수 있다. 테스트 창은 키를 보내기 직전에 샘플 PDF로 초점을 돌려둔다. 상태 줄에는 버튼을 뗀 뒤 이동 키를 보낼 때까지 걸린 시간이 뜬다.
-
-**빠른 영어 · Gemma (PC)**와 **빠른 영어 · Kev (PC)**는 버튼을 누르고 말하는 동안 Vosk로 영어 문장을 미리 받아쓴다. 녹음이 끝나야 PC에 문장을 보내고 화면을 이동한다. 빠른 모드는 `four`를 `for`로 들은 사례가 있어, 정확한 쪽 번호가 중요한 시연에서는 **영어 자연어 · Gemma (PC)**도 함께 비교해 보자. 빠른 모드는 아래 CLI 명령에 `--stream`을 붙이면 된다.
-
-Pi가 USB 마이크 녹음과 영어 받아쓰기를 맡고, 메인 PC가 인식된 문장을 분류한다. 메인 PC를 재시작했거나 SSH 연결이 끊어졌다면 이 프로젝트 폴더의 PowerShell에서 아래 명령을 실행한다. Pi의 기존 SSH 암호를 요청하면 입력하고 창을 열어 둔다. 스크립트는 이 PC에 설치해 둔 두 모델을 먼저 준비한다. PC 없이 시연할 때는 **영어 숫자만**을 고르면 된다.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\voice-remote\start-pc.ps1
-```
-
-터미널에서 같은 자연어 모드를 켜는 명령은 다음과 같다. `gemma`를 `kev`로 바꾸면 빠른 분류기를 쓴다. [모델별 실험 결과](../experiments/natural-voice/README.md)
-
-```bash
-.venv/bin/python voice_remote.py --pages 30 --language en --natural gemma
-```
+Pi가 녹음, 로컬 음성 인식, PDF와 타이머 조작을 맡는다. Gemini와 Jev를 선택하면
+Pi에서 Google 또는 OpenRouter API에 직접 접속한다. 기본 문장·영어 숫자 모드는 오프라인에서 동작한다.
 
 프로젝트 루트에서 팀 보드용 드라이버를 빌드한다. 결과는 `cross-compile/output/voice-remote/mygpio_output.ko`에 생성된다.
 

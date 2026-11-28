@@ -24,7 +24,7 @@
 3. [본편 코드 한 줄씩 따라가기 (`voice_remote.py`)](#3-본편-코드-한-줄씩-따라가기-voice_remotepy)
 4. [커널 디바이스 드라이버와 직접 작성한 `file_operations` (`driver/mygpio_output.c`, `mygpio.py`)](#4-커널-디바이스-드라이버와-직접-작성한-file_operations-drivermygpio_outputc-mygpiopy)
 5. [활용한 3대 Linux Subsystems 심층 해설 (GPIO · ALSA · Input/`uinput`)](#5-활용한-3대-linux-subsystems-심층-해설-gpio--alsa--inputuinput)
-6. [음성 받아쓰기(STT) 모듈 분석 (`digits.py`, `audio.py`, `live_speech.py`)](#6-음성-받아쓰기stt-모듈-분석-digitspy-audiopy-live_speechpy)
+6. [음성 받아쓰기(STT) 모듈 분석 (`digits.py`, `audio.py`)](#6-음성-받아쓰기stt-모듈-분석-digitspy-audiopy)
 7. [명령어 해석과 자연어 판단 구조 (`page_command.py`, `decision_*.py`)](#7-명령어-해석과-자연어-판단-구조-page_commandpy-decision_py)
 8. [실행 진입점과 바탕화면 테스트 창 (`desktop/`)](#8-실행-진입점과-바탕화면-테스트-창-desktop)
 9. [발표 및 질의응답(Q&A) 핵심 정리](#9-발표-및-질의응답qa-핵심-정리)
@@ -102,10 +102,9 @@ flowchart TB
 | **오디오 & 키보드** | [audio.py](./audio.py) | `arecord` 녹음 시작·종료, 첫 캡처 대기, PCM→WAV 변환, 무음/클리핑 검사, `sherpa-onnx` 인식기 |
 | | [keyboard.py](./keyboard.py) | `python-evdev`(`UInput`)로 가상 키보드를 만들고 MuPDF에 페이지 이동 키를 전송 |
 | **음성 인식(STT) 옵션** | [digits.py](./digits.py) | 오프라인 영어 숫자 전용 인식기(Vosk 제한 어휘 문법) 및 자릿수 합성(`one two` → `12`) |
-| | [live_speech.py](./live_speech.py) | 버튼을 누르고 있는 동안 실시간으로 PCM 파일을 읽어 미리 받아쓰는 영어 스트리밍 인식기 |
 | **명령 해석 옵션** | [page_command.py](./page_command.py), [intents/](./intents/) | Hassil 문장 템플릿(`ko.yaml`, `en.yaml`)과 한국어 수사(한자어·고유어) 규칙 파서 |
-| | [decision_client.py](./decision_client.py) | 모드에 따라 숫자 파서 / 규칙 파서 / 클라우드(Gemini Decisions) / PC 분류기(Kev·Gemma)로 분기 |
-| | [decision_server.py](./decision_server.py), [decision_pages.py](./decision_pages.py), [decision_prompts.json](./decision_prompts.json), [start-pc.ps1](./start-pc.ps1) | PC에서 돌아가는 자연어 분류 Flask 서버와 페이지 번호 검증기, SSH 역방향 터널 실행 스크립트 |
+| | [decision_client.py](./decision_client.py) | 받아쓴 문장을 숫자·문장 파서, 로컬 발표 명령, Gemini 또는 Jev 페이지 선택으로 분기 |
+| | [text_decisions.py](./text_decisions.py) | 받아쓴 문장으로 Jev 또는 Gemini Decisions를 호출해 PDF·타이머 도구를 선택 |
 | **실행 & GUI 테스트** | [desktop/remote_cli.py](./desktop/remote_cli.py) | 명령행 옵션(`--pages`, `--digits`, `--natural`, `--parse` 등) 해석 및 모델 준비 |
 | | [desktop/control.py](./desktop/control.py), [desktop/run-tests.sh](./desktop/run-tests.sh) | Pi 바탕화면의 **Voice Remote Test** GTK 창(LED 테스트, 12쪽 이동 테스트, 음성 테스트) |
 
@@ -388,7 +387,7 @@ LED 출력은 직접 만든 `mygpio_output.ko`를 썼지만, **버튼 입력(GPI
 1. **왜 `hw:` 대신 `plughw:CARD=Device,DEV=0`을 쓰는가?**  
    저가형 USB 마이크는 하드웨어 자체적으로 44.1 kHz나 48 kHz만 지원하는 경우가 많다. `plughw`를 지정하면 ALSA의 `plug` 계층이 중간에서 음성 인식 모델이 요구하는 **16,000 Hz, 1채널(모노), 부호 있는 16비트 리틀엔디언(`S16_LE`, 초당 32,000바이트)**으로 자동 리샘플링·변환해 준다.
 2. **짧은 버퍼 설정 (`--period-time=20000`, `--buffer-time=100000`)**:  
-   오디오 인터럽트 주기를 20ms, 전체 링 버퍼를 100ms로 작게 잡았다. 덕분에 첫 음성 데이터가 파일에 나타나는 지연이 약 80ms 수준으로 빨라지고, 실시간 스트리밍(`live_speech.py`)에서도 40ms 단위로 막힘없이 데이터를 읽을 수 있다.
+   오디오 인터럽트 주기를 20ms, 전체 링 버퍼를 100ms로 작게 잡았다. 첫 음성 데이터가 파일에 나타나기까지의 지연을 줄인다.
 3. **왜 처음부터 WAV(`-t wav`)로 녹음하지 않고 Raw PCM(`-t raw`)으로 받을까?**  
    사용자가 버튼을 떼면 `stop_recording()`이 `arecord`에 `SIGINT`(`Ctrl+C`와 동일)를 보내 녹음을 끊는다. 이때 `-t wav`를 쓰면 강제 중단 과정에서 파일 맨 앞의 WAV 크기 헤더가 덜 써진 채 끝나 파일이 깨질 수 있다. 또한 보드에서 `SIGINT`로 멈추면 `arecord`가 `Interrupted system call`과 함께 종료 코드 `1`을 내기도 한다.
    - 그래서 **녹음은 헤더가 없는 순수 데이터(`-t raw`)로 안전하게 저장**하고,
@@ -448,9 +447,9 @@ LED 출력은 직접 만든 `mygpio_output.ko`를 썼지만, **버튼 입력(GPI
 
 ---
 
-## 6. 음성 받아쓰기(STT) 모듈 분석 (`digits.py`, `audio.py`, `live_speech.py`)
+## 6. 음성 받아쓰기(STT) 모듈 분석 (`digits.py`, `audio.py`)
 
-`voice_remote.py`는 어떤 인식기를 쓰든 똑같이 `model.recognize(wav_path)` 메서드를 호출해 문자열 `text`를 받는다(덕 타이핑 구조). 실행 옵션에 따라 아래 3가지 인식기 중 하나가 선택된다.
+받아쓰기 모드는 두 인식기 중 하나를 사용해 `model.recognize(wav_path)`로 텍스트를 얻는다.
 
 ### 6-1. `DigitRecognizer` — 오프라인 영어 숫자 전용 ([digits.py](./digits.py))
 - **사용 시점**: `--language en --digits` (오프라인 숫자 모드)
@@ -460,23 +459,16 @@ LED 출력은 직접 만든 `mygpio_output.ko`를 썼지만, **버튼 입력(GPI
   - **왜 `"[unk]"`와 범위 밖 두 자리 숫자까지 문법에 넣었을까?** 만약 문법에 `1~30`만 넣어 두면 발표자가 `"forty"`나 엉뚱한 잡담을 했을 때도 모델이 억지로 가장 비슷한 유효 숫자(`"four"` 등)에 끼워 맞춰 오작동한다! `"[unk]"`(알 수 없는 단어)와 모든 숫자 쌍을 열어 두어야 엉뚱한 말을 `"[unk]"`로 걸러내고, `"four zero"`(40)도 있는 그대로 들은 뒤 뒤쪽 범위 검사(`1 <= page <= 30`)에서 정확히 거절할 수 있다.
 
 ### 6-2. `SpeechRecognizer` — 다국어 문장 인식기 ([audio.py](./audio.py) 후반부)
-- **사용 시점**: 한국어·영어 일반 문장 및 자연어 모드 (`--stream`이 아닐 때)
+- **사용 시점**: 한국어·영어 일반 문장과 받아쓰기를 사용하는 자연어 모드
 - **2가지 모델 자동 지원**:
   1. **SenseVoiceSmall (`model/sensevoice-ko/model.int8.onnx`)**: `download-model.sh`가 기본으로 내려받는 다국어 오프라인 모델이다. `OfflineRecognizer.from_sense_voice(..., language="ko" 또는 "en", use_itn=False)`로 한국어와 영어를 모두 빠르고 정확하게 받아쓴다. (실측 결과 4스레드 설정 시 속도 손실 없이 약 0.8초대로 단축되어 자연어 모드에서는 기본 4스레드 사용)
   2. **Streaming Zipformer 호환 백업**: 이전 한국어 Zipformer 모델 폴더를 `--model-dir`로 지정한 경우에도 동작하도록 `OnlineRecognizer.from_transducer()` 경로와 1~99쪽 핫워드 힌트 생성(`write_page_hints()`)이 함께 유지되어 있다.
-
-### 6-3. `LiveEnglishRecognizer` — 누르는 동안 미리 받아쓰기 ([live_speech.py](./live_speech.py))
-- **사용 시점**: 빠른 영어 모드 (`--language en --natural gemma|kev --stream`)
-- **어떻게 시간을 절반으로 줄였을까?**
-  - 일반 모드는 **버튼을 뗀 뒤에야** 2~4초 분량의 녹음 전체를 모델에 넣어 받아쓴다.
-  - 반면 `LiveEnglishRecognizer`는 버튼을 누르자마자(`model.start(path)`) 별도 스레드가 뜨고, `arecord`가 `command.pcm` 파일 끝에 데이터를 덧붙이는 동안 **40ms 분량(`16000 × 2 × 0.04 = 1,280`바이트)씩 실시간으로 뒤따라 읽으며** Vosk `AcceptWaveform()`에 미리 먹여 둔다.
-  - 발표자가 손을 떼고 `stop_recording()`이 끝나면 남은 마지막 조각만 마저 읽고 즉시 텍스트를 완성하므로, 버튼을 뗀 뒤 화면 전환까지 걸리는 중앙값이 **0.50초(Kev) ~ 0.72초(Gemma)**까지 줄어든다.
 
 ---
 
 ## 7. 명령어 해석과 자연어 판단 구조 (`page_command.py`, `decision_*.py`)
 
-받아쓴 문자열 `text`는 [decision_client.py](./decision_client.py)의 `get_command(text, args)`로 들어가 최종 명령(`1`~`pages` 정수, `"NEXT"`, `"PREVIOUS"`, 또는 무동작 `None`)이 된다.
+페이지 이동 전용 모드는 받아쓴 문자열을 [decision_client.py](./decision_client.py)의 `get_command(text, args)`에 넘긴다. 반환값은 쪽 번호, `"NEXT"`, `"PREVIOUS"`, 또는 `None`이다.
 
 ```mermaid
 flowchart LR
@@ -484,8 +476,8 @@ flowchart LR
     G -->|"--slide-commands"| V["digits.py<br/>번호, NEXT, PREVIOUS"]
     G -->|"--digits"| D["digits.py<br/>parse_digit_page()<br/>('one two' → 12)"]
     G -->|"기본 (템플릿 모드)"| P["page_command.py<br/>Hassil + 한국어 숫자 파서<br/>('십이 페이지 보여줘' → 12)"]
-    G -->|"--natural gemini"| J["gemini.py<br/>발표 PDF와 현재 쪽을 참고해 이동 선택"]
-    G -->|"--natural kev / gemma"| S["decision_server.py (PC)<br/>Kev-4B / Gemma-4-E4B<br/>+ decision_pages.py 검증"]
+    G -->|"--natural gemini-text"| J["gemini.py<br/>발표 PDF와 현재 쪽을 참고해 이동 선택"]
+    G -->|"--natural jev"| S["OpenRouter Jev<br/>이동 방향 또는 쪽 번호 선택"]
 ```
 
 ### 경로 ①: 영어 숫자 합성 (`parse_digit_page` in [digits.py](./digits.py))
@@ -505,15 +497,12 @@ flowchart LR
 
 예를 들어 버튼을 누르고 “아까 배선도 다시 보여 줘”라고 하면, `decide()`가 받아쓴 문장, 현재 쪽, 최근 본 쪽, PDF에서 추출한 쪽별 설명을 함께 보낸다. Gemini는 `NEXT`, `PREVIOUS`, PDF의 쪽 번호, `NONE` 중 하나를 고른다. Pi는 이 응답을 기존 가상 키보드가 받던 값으로 바꾼다. 그림만 있는 쪽은 발표자가 PDF 옆의 설명 파일에 한 줄을 적어 줄 수 있다.
 
-### 경로 ④: 로컬 PC 연동 자연어 판단 — Kev / Gemma ([decision_server.py](./decision_server.py), [decision_pages.py](./decision_pages.py))
-- **네트워크 연결 구조 ([start-pc.ps1](./start-pc.ps1))**:  
-  메인 PC(GPU)에서 `llama-server.exe`로 **Kev-4B**(포트 18764)와 **Gemma 4 E4B**(포트 18763)를 띄우고, 앞단에 Flask 서버 `decision_server.py`(포트 18765)를 둔 뒤 `ssh -R 127.0.0.1:18765:127.0.0.1:18765` **SSH 역방향 포트 포워딩**으로 Pi와 연결한다. 덕분에 Pi는 방화벽 설정 없이 자기 자신의 `http://127.0.0.1:18765/classify`로 요청을 보내면 PC GPU의 응답을 받는다.
-- **오작동(False Positive)을 막는 이중 안전장치**:
-  1. **모델 출력 제약**:
-     - **Kev**: 행동 선택 확률이 `0.80` 이상이면서 동시에 “지금 즉시 실행 요청인가(`execute`)” 점수가 `0.50` 이상일 때만 통과시킨다.
-     - **Gemma**: 먼저 발화 의도(`speech_act`: `discussion`, `declined`, `deferred`, `ambiguous`, `unsupported`, `immediate_request`)를 분류하게 하고, GBNF 문법(`grammar`)으로 허용된 8가지 JSON 외에는 아예 출력하지 못하게 묶어 두었다.
-  2. **페이지 번호 코드 직접 검증 (`validate_action` in [decision_pages.py](./decision_pages.py))**:  
-     LLM에게 페이지 번호 숫자를 직접 생성하게 맡기지 않고, LLM은 오직 `NEXT` / `PREVIOUS` / `GOTO` / `NONE` 중 하나만 고른다. `GOTO`일 때 실제 페이지 번호는 `decision_pages.py`가 원문 텍스트에서 영어 수사·서수(`twelve`, `twelfth`, `last slide`), 아라비아 숫자, 한국어 수사를 직접 찾아 **딱 하나의 유효한 페이지 번호(`1 ~ page_count`)가 있고 `"three slides"`처럼 이동 장수를 뜻하는 표현(`refers_to_count`)이 아닐 때만** 최종 승인한다.
+### 경로 ④. Jev 또는 Gemini Decisions로 발표 도구 선택
+
+`--natural jev-tools`와 `--natural gemini-decisions-tools`는 Pi에서 녹음을 받아쓴 뒤
+[text_decisions.py](./text_decisions.py)에서 같은 도구 선택지를 각각 OpenRouter와 Google에 보낸다.
+도구를 고르면 필요한 페이지·타이머 시간을 추가로 결정한다. PDF 내용 찾기는
+[slide_search.py](./slide_search.py)의 쪽별 색인과 Gemini Flash-Lite를 사용한다.
 
 ---
 
@@ -561,4 +550,4 @@ Pi 바탕화면의 **Voice Remote Test** 아이콘을 누르면 열리는 그래
 - 모든 모드에 다단계 방어 장치가 있습니다.
   1. **오디오 단계**: 0.125초 미만의 짧은 터치, 5초 초과 녹음, RMS `0.003` 미만의 무음은 아예 명령 해석으로 넘기지 않습니다.
   2. **오프라인 숫자 모드**: Vosk 문법에 `"[unk]"`를 포함해 숫자 외 단어가 하나라도 섞이면 기각하고, `1 ~ 총 페이지` 범위를 검사합니다.
-  3. **자연어 모드**: 발표 설명·인용·부정·모호한 발화는 `NONE`으로 분류하며, 특히 PC 연동 모드에서는 LLM이 임의의 숫자를 지어내지 못하도록 `decision_pages.py`가 실제 발화 텍스트에서 페이지 번호 유무와 범위를 한 번 더 검증합니다.
+  3. **자연어 모드**: 결정 모델에 명령이 아닌 발화를 위한 `NONE` 선택지를 함께 주고, 실행 전에 선택한 동작과 페이지 범위를 확인합니다.

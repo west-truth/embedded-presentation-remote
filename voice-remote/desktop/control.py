@@ -31,10 +31,6 @@ VOICE_OPTIONS = {
                                   ["--natural", "gemini-decisions-tools"]),
     "gemini-flash-lite-ko": ("Gemini 3.5 Flash-Lite · 원음", "ko", "2분 맞추고 바로 시작해", ["--natural", "flash-lite"]),
     "gemini-en": ("Gemini · 영어 음성 도구", "en", "Show the next slide", ["--natural", "gemini"]),
-    "kev-en": ("영어 자연어 · Kev (PC)", "en", "Show me slide twelve", ["--natural", "kev"]),
-    "gemma-en": ("영어 자연어 · Gemma (PC)", "en", "Let's move on", ["--natural", "gemma"]),
-    "stream-gemma-en": ("빠른 영어 · Gemma (PC)", "en", "Next slide, thanks", ["--natural", "gemma", "--stream"]),
-    "stream-kev-en": ("빠른 영어 · Kev (PC)", "en", "Next slide, thanks", ["--natural", "kev", "--stream"]),
     "ko": ("한국어 문장", "ko", "열두 쪽으로", []),
     "en": ("영어 문장", "en", "Go to page twelve", []),
 }
@@ -113,7 +109,9 @@ class TestWindow(Gtk.ApplicationWindow):
         for option, (label, _, _, _) in VOICE_OPTIONS.items():
             if option.startswith("local-") == local_only:
                 self.language.append(option, label)
-        self.language.set_active_id("local-en" if local_only else os.environ.get("VOICE_REMOTE_MODE", "gemini-ko"))
+        initial_mode = "local-en" if local_only else os.environ.get("VOICE_REMOTE_MODE", "gemini-ko")
+        if not self.language.set_active_id(initial_mode):
+            self.language.set_active_id("gemini-ko")
         language_row.pack_start(self.language, False, False, 0)
         panel.pack_start(language_row, False, False, 0)
         pdf_row = Gtk.Box(spacing=10)
@@ -483,8 +481,6 @@ class TestWindow(Gtk.ApplicationWindow):
                             if page is not None:
                                 status += f" 현재 화면: {page}/{total}쪽"
                             line = status
-                        elif "PC classifier unavailable" in line:
-                            status = "PC 판단 모델에 연결할 수 없어 현재 페이지를 유지합니다."
                         elif match := re.fullmatch(r"Page (NEXT|PREVIOUS|\d+) keys sent (\d+) ms after release\s*", line):
                             status = confirm_move(window, before, match[1], pdf)
                             line = f"{line.rstrip()}\n{status}"

@@ -3,7 +3,6 @@ import logging
 import subprocess
 import time
 from pathlib import Path
-from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 from digits import parse_digit_page, parse_slide_command
@@ -21,40 +20,19 @@ def get_command(text, args):
         except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
             logging.warning("%s 판단 실패: %s", "로컬" if getattr(args, "local", False) else "Gemini", error)
             return None
-    if args.natural:
+    if args.natural == "jev":
         try:
-            return classify_speech(text, args.pages, args.language, args.natural)
+            return jev_command(text, args.pages, args.language)
         except ConnectionError as error:
             logging.warning("%s", error)
             return None
     return parse_page(text, args.pages, args.language)
 
 
-def classify_speech(text, page_count, language, model="kev"):
-    if not text.strip():
-        if model == "jev":
-            logging.info("받아쓴 문장이 비어 있어 Jev 요청을 생략했습니다.")
-        return None
-    if model == "jev":
-        return jev_command(text, page_count, language)
-    body = json.dumps({"text": text, "page_count": page_count, "language": language, "model": model}).encode()
-    request = Request("http://127.0.0.1:18765/classify", data=body,
-                      headers={"Content-Type": "application/json"})
-    try:
-        with urlopen(request, timeout=5) as response:
-            result = json.load(response)
-        action = result["action"]
-        if action in ("NEXT", "PREVIOUS"):
-            return action
-        page = result.get("page")
-        if action == "GOTO" and type(page) is int and 1 <= page <= page_count:
-            return page
-    except (OSError, URLError, ValueError, KeyError, TypeError) as error:
-        raise ConnectionError(f"PC classifier unavailable: {error}") from error
-    return None
-
-
 def jev_command(text, page_count, language="en"):
+    if not text.strip():
+        logging.info("받아쓴 문장이 비어 있어 Jev 요청을 생략했습니다.")
+        return None
     choices = {"NEXT": "Move forward one slide now.", "PREVIOUS": "Move back one slide now.",
                "NONE": "No clear immediate command, unknown or out-of-range page, or multiple targets."}
     first, last = 1, page_count

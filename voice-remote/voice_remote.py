@@ -21,7 +21,7 @@ def button_callback(pin):
     button_down = GPIO.input(pin) == GPIO.HIGH
 
 
-def record_while_pressed(path, args, model, indicator=None):
+def record_while_pressed(path, args, indicator=None):
     """녹음이 끝나면 버튼을 뗀 시각을 돌려준다. 쓸 수 없는 녹음은 None이다."""
     import mygpio as GPIO
 
@@ -34,8 +34,6 @@ def record_while_pressed(path, args, model, indicator=None):
             else:
                 GPIO.output(LED_PIN, GPIO.HIGH)
             print(f"Recording started. LED={GPIO.read_output(LED_PIN)}", flush=True)
-            if args.stream:
-                model.start(path)
 
         while button_down and mic.poll() is None:
             time.sleep(0.01)
@@ -116,20 +114,15 @@ def run_remote(args, model):
                     time.sleep(0.01)
                 # 2. 누르는 동안 LED를 켜고 녹음한다.
                 try:
-                    released_at = record_while_pressed(path, args, model, indicator)
+                    released_at = record_while_pressed(path, args, indicator)
                     # 3. 원음으로 도구를 고르거나 기존 로컬 모드를 실행한다.
                     if released_at is not None:
                         process_audio(path, args, model, keyboard, released_at)
                 except (OSError, ValueError, EOFError, wave.Error, subprocess.SubprocessError) as error:
                     print("ToolError " + str(error), flush=True)
-                finally:
-                    if args.stream:
-                        model.cancel()
                 while button_down:  # 5초 제한 뒤에도 누르고 있으면 한 번 뗄 때까지 기다린다.
                     time.sleep(0.01)
         finally:
-            if args.stream:
-                model.cancel()
             if indicator:
                 indicator.close()
             GPIO.output(LED_PIN, GPIO.LOW)
