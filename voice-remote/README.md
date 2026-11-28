@@ -84,7 +84,9 @@ MuPDF 페이지/초점이나 타이머 상태가 요청 도중 바뀌면 해당 
 .venv/bin/python voice_remote.py --natural gemini-text
 ```
 
-API 키는 `GEMINI_API_KEY` 또는 `~/.config/voice-remote/gemini.key`에서 읽는다.
+테스트 창의 **API 키 설정**에서 Gemini와 OpenRouter(Jev) 키를 입력하고 저장한다.
+키는 Pi의 `~/.config/voice-remote/`에 저장되며, 앱을 다시 열어도 사용할 수 있다.
+Jev 모드의 PDF 내용 찾기에는 Gemini 키도 사용한다.
 `--parse`는 텍스트를 직접 주는 개발 점검용이고 실제 원음 처리 경로가 아니다.
 `--decision-min-confidence`로 기준을 조정할 수 있으나 낮추면 잘못된 도구가 실행될 수 있다.
 `ToolResult` 로그에 도구·실행 여부·단계별 API 시간·버튼을 뗀 뒤 실행까지 시간을 기록한다.

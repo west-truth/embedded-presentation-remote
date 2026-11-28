@@ -17,6 +17,7 @@ from gi.repository import Gdk, GLib, Gtk
 DESKTOP = Path(__file__).resolve().parent
 PROJECT = DESKTOP.parent
 sys.path.insert(0, str(PROJECT))
+from api_keys import API_KEY_ENV, key_path, load_saved_key, save_key
 from timer_controller import PresentationTimer
 from timer_bridge import TimerBridge
 TEST_PDF = DESKTOP / "test-slides.pdf"
@@ -113,6 +114,10 @@ class TestWindow(Gtk.ApplicationWindow):
         if not self.language.set_active_id(initial_mode):
             self.language.set_active_id("gemini-ko")
         language_row.pack_start(self.language, False, False, 0)
+        if not local_only:
+            api_settings = Gtk.Button(label="API 키 설정")
+            api_settings.connect("clicked", self.edit_api_keys)
+            language_row.pack_end(api_settings, False, False, 0)
         panel.pack_start(language_row, False, False, 0)
         pdf_row = Gtk.Box(spacing=10)
         pdf_row.pack_start(Gtk.Label(label="발표 PDF", xalign=0), False, False, 0)
@@ -208,6 +213,50 @@ class TestWindow(Gtk.ApplicationWindow):
         scroller.add(self.log)
         self.connect("destroy", self.on_close)
         self.timer_tick = GLib.timeout_add(200, self.refresh_timer)
+
+    def edit_api_keys(self, _button):
+        try:
+            saved = {provider: load_saved_key(provider) for provider in API_KEY_ENV}
+        except (OSError, UnicodeError):
+            self.report(None, "저장된 API 키를 읽지 못했습니다. 파일 권한과 형식을 확인하세요.")
+            return
+
+        dialog = Gtk.Dialog(title="API 키 설정", transient_for=self, modal=True)
+        dialog.add_button("닫기", Gtk.ResponseType.CANCEL)
+        dialog.add_button("저장", Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+        grid = Gtk.Grid(row_spacing=8, column_spacing=12, margin=14)
+        dialog.get_content_area().add(grid)
+        entries = {}
+        for row, (provider, label) in enumerate((("gemini", "Gemini"), ("openrouter", "OpenRouter · Jev"))):
+            entry = Gtk.Entry(visibility=False, activates_default=True, width_chars=32)
+            entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+            entry.set_text(saved[provider])
+            grid.attach(Gtk.Label(label=label, xalign=0), 0, row, 1, 1)
+            grid.attach(entry, 1, row, 1, 1)
+            entries[provider] = entry
+        status = Gtk.Label(label="빈칸으로 저장하면 Pi에 저장된 해당 키를 지웁니다.", xalign=0, wrap=True)
+        grid.attach(status, 0, len(entries), 2, 1)
+        dialog.show_all()
+        try:
+            while dialog.run() == Gtk.ResponseType.OK:
+                keys = {provider: entry.get_text().strip() for provider, entry in entries.items()}
+                if any(value and (not value.isascii() or not value.isprintable() or " " in value)
+                       for value in keys.values()):
+                    status.set_text("공백 없이 API 키만 붙여 넣으세요.")
+                    continue
+                try:
+                    for provider, value in keys.items():
+                        if saved[provider] != value:
+                            save_key(provider, value)
+                            saved[provider] = value
+                except OSError:
+                    status.set_text("API 키를 저장하지 못했습니다. 파일 권한을 확인하세요.")
+                    continue
+                self.report(None, "API 키 설정을 저장했습니다. 다음 음성 테스트부터 적용됩니다.")
+                break
+        finally:
+            dialog.destroy()
 
     def update_buttons(self):
         for button in self.page_controls:
@@ -392,6 +441,9 @@ class TestWindow(Gtk.ApplicationWindow):
             window = self.open_demo(pdf)
             child_env = {**os.environ, "VOICE_PDF_WINDOW": window, "PYTHONIOENCODING": "utf-8",
                          "VOICE_TIMER_SOCKET": self.timer_bridge.path}
+            for provider, env_name in API_KEY_ENV.items():
+                if key_path(provider).is_file():
+                    child_env.pop(env_name, None)
             if option == "local-en":
                 _, pages = page_info(window, pdf)
                 if pages is None:
