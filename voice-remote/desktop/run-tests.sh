@@ -52,6 +52,9 @@ if ! flock -n 9; then
 fi
 
 case ${1:-} in
+    mic)
+        exec "$python" -u mic_check.py
+        ;;
     led)
         test_led
         ;;
@@ -65,7 +68,7 @@ case ${1:-} in
         exec "$python" voice_remote.py --pages "${VOICE_PAGE_COUNT:-30}" --language "${2:-ko}" "${@:3}"
         ;;
     *)
-        printf '%s\n' 'Usage: run-tests.sh led|page|voice' >&2
+        printf '%s\n' 'Usage: run-tests.sh led|page|voice|mic' >&2
         exit 2
         ;;
 esac

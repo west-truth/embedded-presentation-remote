@@ -40,6 +40,9 @@ def extract_candidates(text):
         # The decision chooses the number's role. Do not require STT to spell
         # '페이지' perfectly: '13페이요' still contains a usable 13 candidate.
         for match in NUMBER_SPAN.finditer(text):
+            suffix = text[match.end():match.end()+1]
+            if suffix and '가' <= suffix <= '힣' and not any(c.isdigit() for c in match['n']):
+                continue  # '이동', '세팅'의 첫 글자는 숫자 후보가 아니다.
             value = number(match['n'])
             if (value is not None and float(value).is_integer()
                     and not any(c['value'] == int(value) for c in pages)):

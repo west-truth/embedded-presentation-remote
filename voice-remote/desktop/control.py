@@ -129,6 +129,10 @@ class TestWindow(Gtk.ApplicationWindow):
         self.page_button.connect("clicked", lambda _: self.start_test(self.test_page, "12쪽 이동 확인 중"))
         self.voice_button.connect("clicked", self.toggle_voice)
 
+        self.mic_button = Gtk.Button(label="마이크 보정 · 안내에 따라 5초 말하기")
+        self.mic_button.connect("clicked", lambda _: self.start_test(self.test_mic, "마이크 보정을 시작합니다. 안내가 나오면 평소 목소리로 말해주세요."))
+        panel.pack_start(self.mic_button, False, False, 0)
+
         self.status = Gtk.Label(label="테스트 버튼을 선택하세요.", xalign=0, wrap=True)
         self.status.get_style_context().add_class("status")
         panel.pack_start(self.status, False, False, 0)
@@ -147,6 +151,7 @@ class TestWindow(Gtk.ApplicationWindow):
         self.connect("destroy", self.on_close)
 
     def update_buttons(self):
+        self.mic_button.set_sensitive(not self.busy and not self.voice_on)
         self.led_button.set_sensitive(not self.busy and not self.voice_on)
         self.page_button.set_sensitive(not self.busy and not self.voice_on)
         self.voice_button.set_sensitive(not self.busy)
@@ -199,6 +204,21 @@ class TestWindow(Gtk.ApplicationWindow):
 
     def test_led(self):
         return command("bash", str(DESKTOP / "run-tests.sh"), "led")
+
+    def test_mic(self):
+        last = "마이크 보정 완료"
+        with subprocess.Popen(
+            ["bash", str(DESKTOP / "run-tests.sh"), "mic"], cwd=PROJECT,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            encoding="utf-8", bufsize=1,
+        ) as process:
+            for line in process.stdout:
+                last = line.strip()
+                if last:
+                    GLib.idle_add(self.report, last, last)
+            if process.wait():
+                raise RuntimeError(last)
+        return last
 
     def open_demo(self, pdf=TEST_PDF):
         if self.viewer and self.viewer.poll() is None:
