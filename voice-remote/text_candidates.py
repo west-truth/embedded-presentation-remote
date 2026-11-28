@@ -4,9 +4,10 @@ import unicodedata
 
 from page_command import DIRECTIONAL_KOREAN, korean_number
 
-NUM = r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|[영공일이삼사오육칠팔구십백한두세네다섯여섯일곱여덟아홉열스물무서른마흔쉰예순일흔여든아흔반0-9]+)"
+NUM = r"[+-]?[영공일이삼사오육칠팔구십백한두세네다섯여섯일곱여덟아홉열스물무서른마흔쉰예순일흔여든아흔반0-9]+(?:\.[0-9]+)?"
 # Spaces inside a numeric span are handled by normalization below, not in verbs.
 PAGE = re.compile(rf"(?<![가-힣0-9])(?P<n>{NUM})\s*(?:번\s*째|쪽|페이지|장|슬라이드)")
+NUMBER_SPAN = re.compile(rf"(?<![가-힣0-9])(?:제\s*)?(?P<n>{NUM})")
 TIME = re.compile(rf"(?:(?<![가-힣0-9])|(?<=시간)|(?<=분))(?P<n>{NUM})\s*(?P<u>시간|분|초)(?:\s*(?P<half>반))?")
 FACTORS = {"시간": 3600, "분": 60, "초": 1}
 
@@ -18,6 +19,8 @@ def number(word):
         return 0
     if re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?", word):
         return float(word)
+    if '십' in word or '백' in word:
+        word = word.translate(str.maketrans('123456789', '일이삼사오육칠팔구'))
     return korean_number(re.sub(r'^스무(?=.)', '스물', word))
 
 
@@ -33,6 +36,13 @@ def extract_candidates(text):
         for match in PAGE.finditer(text):
             value = number(match['n'])
             if value is not None and float(value).is_integer():
+                pages.append({"span": match[0], "value": int(value)})
+        # The decision chooses the number's role. Do not require STT to spell
+        # '페이지' perfectly: '13페이요' still contains a usable 13 candidate.
+        for match in NUMBER_SPAN.finditer(text):
+            value = number(match['n'])
+            if (value is not None and float(value).is_integer()
+                    and not any(c['value'] == int(value) for c in pages)):
                 pages.append({"span": match[0], "value": int(value)})
     previous_end, previous_unit, group_start = -1, 0, 0
     for match in TIME.finditer(text):
