@@ -1,0 +1,695 @@
+{
+  "model": "/home/team8/Project/voice-remote/model/sensevoice-ko/model.int8.onnx",
+  "decode_options": {
+    "language": "en",
+    "provider": "cpu",
+    "use_itn": false
+  },
+  "warmup_clip": "wav-08.wav",
+  "configuration_order": [
+    [
+      2,
+      3,
+      4
+    ],
+    [
+      4,
+      3,
+      2
+    ]
+  ],
+  "clips": [
+    {
+      "clip": "wav-02.wav",
+      "duration_s": 2.46,
+      "group": "short",
+      "sha256": "428cae0d73774245278ca3bd4856e1654b8701290110bb17686534d116bea0eb"
+    },
+    {
+      "clip": "wav-03.wav",
+      "duration_s": 3.25,
+      "group": "long",
+      "sha256": "1fa46a9fc9e1e2e155d2152a1aeeb051a16664670fd29b68b99ccc3c32aff23c"
+    },
+    {
+      "clip": "wav-05.wav",
+      "duration_s": 2.37,
+      "group": "short",
+      "sha256": "e7f825a12f04f28c713e48197cc622808037fc7409841b8211f0aede630c94e1"
+    },
+    {
+      "clip": "wav-06.wav",
+      "duration_s": 4.0,
+      "group": "long",
+      "sha256": "7180cd0e1a55b93a1fe308d075db7911dc59b104437ce66893fced3d3164c468"
+    },
+    {
+      "clip": "wav-11.wav",
+      "duration_s": 2.54,
+      "group": "short",
+      "sha256": "fc29240da0db5eae886d7a40fefbff860935bfc1180c514a8d3143038c1b15fd"
+    },
+    {
+      "clip": "wav-14.wav",
+      "duration_s": 3.055,
+      "group": "long",
+      "sha256": "12bd9677a61ae4fc4e6f517e0c94753a89b07d780c925e7bb73bc95ea471aa09"
+    },
+    {
+      "clip": "wav-19.wav",
+      "duration_s": 2.41,
+      "group": "short",
+      "sha256": "3d3064d256967a9f8ad3e5d06289b9a9ca34bda6c37448284ca77d13ac9b418e"
+    },
+    {
+      "clip": "wav-20.wav",
+      "duration_s": 3.5,
+      "group": "long",
+      "sha256": "5b23a2b647e10d5f25ecb119f2ff26900a2a3c4d92f0cc1898b36209b1fc9a87"
+    }
+  ],
+  "initial_hardware": {
+    "temp": "temp=59.4'C",
+    "throttled": "throttled=0x0"
+  },
+  "runs": [
+    {
+      "repeat": 1,
+      "threads": 2,
+      "model_load_ms": 6896.21,
+      "warmup_ms_excluded": 1335.78,
+      "hardware_before": {
+        "temp": "temp=59.4'C",
+        "throttled": "throttled=0x0"
+      },
+      "hardware_after": {
+        "temp": "temp=68.6'C",
+        "throttled": "throttled=0x0"
+      },
+      "summary": {
+        "count": 8,
+        "mean_ms": 1299.4,
+        "median_ms": 1225.01,
+        "p95_ms": 1727.63,
+        "min_ms": 1057.94,
+        "max_ms": 1727.63
+      },
+      "rows": [
+        {
+          "clip": "wav-02.wav",
+          "duration_s": 2.46,
+          "group": "short",
+          "sha256": "428cae0d73774245278ca3bd4856e1654b8701290110bb17686534d116bea0eb",
+          "ms": 1087.46,
+          "transcript": "could you advance by a single slide"
+        },
+        {
+          "clip": "wav-03.wav",
+          "duration_s": 3.25,
+          "group": "long",
+          "sha256": "1fa46a9fc9e1e2e155d2152a1aeeb051a16664670fd29b68b99ccc3c32aff23c",
+          "ms": 1402.8,
+          "transcript": "can you go to the slide immediately after this"
+        },
+        {
+          "clip": "wav-05.wav",
+          "duration_s": 2.37,
+          "group": "short",
+          "sha256": "e7f825a12f04f28c713e48197cc622808037fc7409841b8211f0aede630c94e1",
+          "ms": 1057.94,
+          "transcript": "take me one page backward"
+        },
+        {
+          "clip": "wav-06.wav",
+          "duration_s": 4.0,
+          "group": "long",
+          "sha256": "7180cd0e1a55b93a1fe308d075db7911dc59b104437ce66893fced3d3164c468",
+          "ms": 1727.63,
+          "transcript": "may we revisit the last slide we were on one slide back"
+        },
+        {
+          "clip": "wav-11.wav",
+          "duration_s": 2.54,
+          "group": "short",
+          "sha256": "fc29240da0db5eae886d7a40fefbff860935bfc1180c514a8d3143038c1b15fd",
+          "ms": 1107.27,
+          "transcript": "please bring up page 18"
+        },
+        {
+          "clip": "wav-14.wav",
+          "duration_s": 3.055,
+          "group": "long",
+          "sha256": "12bd9677a61ae4fc4e6f517e0c94753a89b07d780c925e7bb73bc95ea471aa09",
+          "ms": 1342.74,
+          "transcript": "our next slide covers the deadlines for next year"
+        },
+        {
+          "clip": "wav-19.wav",
+          "duration_s": 2.41,
+          "group": "short",
+          "sha256": "3d3064d256967a9f8ad3e5d06289b9a9ca34bda6c37448284ca77d13ac9b418e",
+          "ms": 1086.97,
+          "transcript": "advanced by three slides"
+        },
+        {
+          "clip": "wav-20.wav",
+          "duration_s": 3.5,
+          "group": "long",
+          "sha256": "5b23a2b647e10d5f25ecb119f2ff26900a2a3c4d92f0cc1898b36209b1fc9a87",
+          "ms": 1582.41,
+          "transcript": "please open slide 12 and then move backward one slide"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "threads": 3,
+      "model_load_ms": 7165.58,
+      "warmup_ms_excluded": 855.96,
+      "hardware_before": {
+        "temp": "temp=68.6'C",
+        "throttled": "throttled=0x0"
+      },
+      "hardware_after": {
+        "temp": "temp=72.0'C",
+        "throttled": "throttled=0x0"
+      },
+      "summary": {
+        "count": 8,
+        "mean_ms": 953.53,
+        "median_ms": 912.64,
+        "p95_ms": 1285.24,
+        "min_ms": 778.29,
+        "max_ms": 1285.24
+      },
+      "rows": [
+        {
+          "clip": "wav-05.wav",
+          "duration_s": 2.37,
+          "group": "short",
+          "sha256": "e7f825a12f04f28c713e48197cc622808037fc7409841b8211f0aede630c94e1",
+          "ms": 782.65,
+          "transcript": "take me one page backward"
+        },
+        {
+          "clip": "wav-06.wav",
+          "duration_s": 4.0,
+          "group": "long",
+          "sha256": "7180cd0e1a55b93a1fe308d075db7911dc59b104437ce66893fced3d3164c468",
+          "ms": 1285.24,
+          "transcript": "may we revisit the last slide we were on one slide back"
+        },
+        {
+          "clip": "wav-11.wav",
+          "duration_s": 2.54,
+          "group": "short",
+          "sha256": "fc29240da0db5eae886d7a40fefbff860935bfc1180c514a8d3143038c1b15fd",
+          "ms": 829.72,
+          "transcript": "please bring up page 18"
+        },
+        {
+          "clip": "wav-14.wav",
+          "duration_s": 3.055,
+          "group": "long",
+          "sha256": "12bd9677a61ae4fc4e6f517e0c94753a89b07d780c925e7bb73bc95ea471aa09",
+          "ms": 995.56,
+          "transcript": "our next slide covers the deadlines for next year"
+        },
+        {
+          "clip": "wav-19.wav",
+          "duration_s": 2.41,
+          "group": "short",
+          "sha256": "3d3064d256967a9f8ad3e5d06289b9a9ca34bda6c37448284ca77d13ac9b418e",
+          "ms": 778.29,
+          "transcript": "advanced by three slides"
+        },
+        {
+          "clip": "wav-20.wav",
+          "duration_s": 3.5,
+          "group": "long",
+          "sha256": "5b23a2b647e10d5f25ecb119f2ff26900a2a3c4d92f0cc1898b36209b1fc9a87",
+          "ms": 1111.4,
+          "transcript": "please open slide 12 and then move backward one slide"
+        },
+        {
+          "clip": "wav-02.wav",
+          "duration_s": 2.46,
+          "group": "short",
+          "sha256": "428cae0d73774245278ca3bd4856e1654b8701290110bb17686534d116bea0eb",
+          "ms": 805.51,
+          "transcript": "could you advance by a single slide"
+        },
+        {
+          "clip": "wav-03.wav",
+          "duration_s": 3.25,
+          "group": "long",
+          "sha256": "1fa46a9fc9e1e2e155d2152a1aeeb051a16664670fd29b68b99ccc3c32aff23c",
+          "ms": 1039.84,
+          "transcript": "can you go to the slide immediately after this"
+        }
+      ]
+    },
+    {
+      "repeat": 1,
+      "threads": 4,
+      "model_load_ms": 7782.81,
+      "warmup_ms_excluded": 2558.26,
+      "hardware_before": {
+        "temp": "temp=72.0'C",
+        "throttled": "throttled=0x0"
+      },
+      "hardware_after": {
+        "temp": "temp=75.4'C",
+        "throttled": "throttled=0x0"
+      },
+      "summary": {
+        "count": 8,
+        "mean_ms": 807.31,
+        "median_ms": 825.49,
+        "p95_ms": 1042.92,
+        "min_ms": 633.69,
+        "max_ms": 1042.92
+      },
+      "rows": [
+        {
+          "clip": "wav-11.wav",
+          "duration_s": 2.54,
+          "group": "short",
+          "sha256": "fc29240da0db5eae886d7a40fefbff860935bfc1180c514a8d3143038c1b15fd",
+          "ms": 830.25,
+          "transcript": "please bring up page 18"
+        },
+        {
+          "clip": "wav-14.wav",
+          "duration_s": 3.055,
+          "group": "long",
+          "sha256": "12bd9677a61ae4fc4e6f517e0c94753a89b07d780c925e7bb73bc95ea471aa09",
+          "ms": 820.73,
+          "transcript": "our next slide covers the deadlines for next year"
+        },
+        {
+          "clip": "wav-19.wav",
+          "duration_s": 2.41,
+          "group": "short",
+          "sha256": "3d3064d256967a9f8ad3e5d06289b9a9ca34bda6c37448284ca77d13ac9b418e",
+          "ms": 643.36,
+          "transcript": "advanced by three slides"
+        },
+        {
+          "clip": "wav-20.wav",
+          "duration_s": 3.5,
+          "group": "long",
+          "sha256": "5b23a2b647e10d5f25ecb119f2ff26900a2a3c4d92f0cc1898b36209b1fc9a87",
+          "ms": 973.52,
+          "transcript": "please open slide 12 and then move backward one slide"
+        },
+        {
+          "clip": "wav-02.wav",
+          "duration_s": 2.46,
+          "group": "short",
+          "sha256": "428cae0d73774245278ca3bd4856e1654b8701290110bb17686534d116bea0eb",
+          "ms": 667.81,
+          "transcript": "could you advance by a single slide"
+        },
+        {
+          "clip": "wav-03.wav",
+          "duration_s": 3.25,
+          "group": "long",
+          "sha256": "1fa46a9fc9e1e2e155d2152a1aeeb051a16664670fd29b68b99ccc3c32aff23c",
+          "ms": 846.2,
+          "transcript": "can you go to the slide immediately after this"
+        },
+        {
+          "clip": "wav-05.wav",
+          "duration_s": 2.37,
+          "group": "short",
+          "sha256": "e7f825a12f04f28c713e48197cc622808037fc7409841b8211f0aede630c94e1",
+          "ms": 633.69,
+          "transcript": "take me one page backward"
+        },
+        {
+          "clip": "wav-06.wav",
+          "duration_s": 4.0,
+          "group": "long",
+          "sha256": "7180cd0e1a55b93a1fe308d075db7911dc59b104437ce66893fced3d3164c468",
+          "ms": 1042.92,
+          "transcript": "may we revisit the last slide we were on one slide back"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "threads": 4,
+      "model_load_ms": 4755.63,
+      "warmup_ms_excluded": 767.1,
+      "hardware_before": {
+        "temp": "temp=76.4'C",
+        "throttled": "throttled=0x0"
+      },
+      "hardware_after": {
+        "temp": "temp=78.4'C",
+        "throttled": "throttled=0x0"
+      },
+      "summary": {
+        "count": 8,
+        "mean_ms": 800.19,
+        "median_ms": 797.85,
+        "p95_ms": 1074.31,
+        "min_ms": 640.55,
+        "max_ms": 1074.31
+      },
+      "rows": [
+        {
+          "clip": "wav-20.wav",
+          "duration_s": 3.5,
+          "group": "long",
+          "sha256": "5b23a2b647e10d5f25ecb119f2ff26900a2a3c4d92f0cc1898b36209b1fc9a87",
+          "ms": 920.08,
+          "transcript": "please open slide 12 and then move backward one slide"
+        },
+        {
+          "clip": "wav-19.wav",
+          "duration_s": 2.41,
+          "group": "short",
+          "sha256": "3d3064d256967a9f8ad3e5d06289b9a9ca34bda6c37448284ca77d13ac9b418e",
+          "ms": 640.55,
+          "transcript": "advanced by three slides"
+        },
+        {
+          "clip": "wav-14.wav",
+          "duration_s": 3.055,
+          "group": "long",
+          "sha256": "12bd9677a61ae4fc4e6f517e0c94753a89b07d780c925e7bb73bc95ea471aa09",
+          "ms": 811.74,
+          "transcript": "our next slide covers the deadlines for next year"
+        },
+        {
+          "clip": "wav-11.wav",
+          "duration_s": 2.54,
+          "group": "short",
+          "sha256": "fc29240da0db5eae886d7a40fefbff860935bfc1180c514a8d3143038c1b15fd",
+          "ms": 783.95,
+          "transcript": "please bring up page 18"
+        },
+        {
+          "clip": "wav-06.wav",
+          "duration_s": 4.0,
+          "group": "long",
+          "sha256": "7180cd0e1a55b93a1fe308d075db7911dc59b104437ce66893fced3d3164c468",
+          "ms": 1074.31,
+          "transcript": "may we revisit the last slide we were on one slide back"
+        },
+        {
+          "clip": "wav-05.wav",
+          "duration_s": 2.37,
+          "group": "short",
+          "sha256": "e7f825a12f04f28c713e48197cc622808037fc7409841b8211f0aede630c94e1",
+          "ms": 659.07,
+          "transcript": "take me one page backward"
+        },
+        {
+          "clip": "wav-03.wav",
+          "duration_s": 3.25,
+          "group": "long",
+          "sha256": "1fa46a9fc9e1e2e155d2152a1aeeb051a16664670fd29b68b99ccc3c32aff23c",
+          "ms": 848.74,
+          "transcript": "can you go to the slide immediately after this"
+        },
+        {
+          "clip": "wav-02.wav",
+          "duration_s": 2.46,
+          "group": "short",
+          "sha256": "428cae0d73774245278ca3bd4856e1654b8701290110bb17686534d116bea0eb",
+          "ms": 663.07,
+          "transcript": "could you advance by a single slide"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "threads": 3,
+      "model_load_ms": 4542.46,
+      "warmup_ms_excluded": 853.91,
+      "hardware_before": {
+        "temp": "temp=78.4'C",
+        "throttled": "throttled=0x0"
+      },
+      "hardware_after": {
+        "temp": "temp=76.9'C",
+        "throttled": "throttled=0x0"
+      },
+      "summary": {
+        "count": 8,
+        "mean_ms": 950.31,
+        "median_ms": 909.07,
+        "p95_ms": 1280.88,
+        "min_ms": 776.38,
+        "max_ms": 1280.88
+      },
+      "rows": [
+        {
+          "clip": "wav-14.wav",
+          "duration_s": 3.055,
+          "group": "long",
+          "sha256": "12bd9677a61ae4fc4e6f517e0c94753a89b07d780c925e7bb73bc95ea471aa09",
+          "ms": 992.71,
+          "transcript": "our next slide covers the deadlines for next year"
+        },
+        {
+          "clip": "wav-11.wav",
+          "duration_s": 2.54,
+          "group": "short",
+          "sha256": "fc29240da0db5eae886d7a40fefbff860935bfc1180c514a8d3143038c1b15fd",
+          "ms": 825.43,
+          "transcript": "please bring up page 18"
+        },
+        {
+          "clip": "wav-06.wav",
+          "duration_s": 4.0,
+          "group": "long",
+          "sha256": "7180cd0e1a55b93a1fe308d075db7911dc59b104437ce66893fced3d3164c468",
+          "ms": 1280.88,
+          "transcript": "may we revisit the last slide we were on one slide back"
+        },
+        {
+          "clip": "wav-05.wav",
+          "duration_s": 2.37,
+          "group": "short",
+          "sha256": "e7f825a12f04f28c713e48197cc622808037fc7409841b8211f0aede630c94e1",
+          "ms": 781.4,
+          "transcript": "take me one page backward"
+        },
+        {
+          "clip": "wav-03.wav",
+          "duration_s": 3.25,
+          "group": "long",
+          "sha256": "1fa46a9fc9e1e2e155d2152a1aeeb051a16664670fd29b68b99ccc3c32aff23c",
+          "ms": 1031.73,
+          "transcript": "can you go to the slide immediately after this"
+        },
+        {
+          "clip": "wav-02.wav",
+          "duration_s": 2.46,
+          "group": "short",
+          "sha256": "428cae0d73774245278ca3bd4856e1654b8701290110bb17686534d116bea0eb",
+          "ms": 805.92,
+          "transcript": "could you advance by a single slide"
+        },
+        {
+          "clip": "wav-20.wav",
+          "duration_s": 3.5,
+          "group": "long",
+          "sha256": "5b23a2b647e10d5f25ecb119f2ff26900a2a3c4d92f0cc1898b36209b1fc9a87",
+          "ms": 1108.01,
+          "transcript": "please open slide 12 and then move backward one slide"
+        },
+        {
+          "clip": "wav-19.wav",
+          "duration_s": 2.41,
+          "group": "short",
+          "sha256": "3d3064d256967a9f8ad3e5d06289b9a9ca34bda6c37448284ca77d13ac9b418e",
+          "ms": 776.38,
+          "transcript": "advanced by three slides"
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "threads": 2,
+      "model_load_ms": 4596.34,
+      "warmup_ms_excluded": 1150.23,
+      "hardware_before": {
+        "temp": "temp=76.4'C",
+        "throttled": "throttled=0x0"
+      },
+      "hardware_after": {
+        "temp": "temp=74.5'C",
+        "throttled": "throttled=0x0"
+      },
+      "summary": {
+        "count": 8,
+        "mean_ms": 1281.75,
+        "median_ms": 1221.69,
+        "p95_ms": 1740.84,
+        "min_ms": 1047.3,
+        "max_ms": 1740.84
+      },
+      "rows": [
+        {
+          "clip": "wav-06.wav",
+          "duration_s": 4.0,
+          "group": "long",
+          "sha256": "7180cd0e1a55b93a1fe308d075db7911dc59b104437ce66893fced3d3164c468",
+          "ms": 1740.84,
+          "transcript": "may we revisit the last slide we were on one slide back"
+        },
+        {
+          "clip": "wav-05.wav",
+          "duration_s": 2.37,
+          "group": "short",
+          "sha256": "e7f825a12f04f28c713e48197cc622808037fc7409841b8211f0aede630c94e1",
+          "ms": 1048.28,
+          "transcript": "take me one page backward"
+        },
+        {
+          "clip": "wav-03.wav",
+          "duration_s": 3.25,
+          "group": "long",
+          "sha256": "1fa46a9fc9e1e2e155d2152a1aeeb051a16664670fd29b68b99ccc3c32aff23c",
+          "ms": 1396.01,
+          "transcript": "can you go to the slide immediately after this"
+        },
+        {
+          "clip": "wav-02.wav",
+          "duration_s": 2.46,
+          "group": "short",
+          "sha256": "428cae0d73774245278ca3bd4856e1654b8701290110bb17686534d116bea0eb",
+          "ms": 1084.15,
+          "transcript": "could you advance by a single slide"
+        },
+        {
+          "clip": "wav-20.wav",
+          "duration_s": 3.5,
+          "group": "long",
+          "sha256": "5b23a2b647e10d5f25ecb119f2ff26900a2a3c4d92f0cc1898b36209b1fc9a87",
+          "ms": 1494.01,
+          "transcript": "please open slide 12 and then move backward one slide"
+        },
+        {
+          "clip": "wav-19.wav",
+          "duration_s": 2.41,
+          "group": "short",
+          "sha256": "3d3064d256967a9f8ad3e5d06289b9a9ca34bda6c37448284ca77d13ac9b418e",
+          "ms": 1047.3,
+          "transcript": "advanced by three slides"
+        },
+        {
+          "clip": "wav-14.wav",
+          "duration_s": 3.055,
+          "group": "long",
+          "sha256": "12bd9677a61ae4fc4e6f517e0c94753a89b07d780c925e7bb73bc95ea471aa09",
+          "ms": 1336.96,
+          "transcript": "our next slide covers the deadlines for next year"
+        },
+        {
+          "clip": "wav-11.wav",
+          "duration_s": 2.54,
+          "group": "short",
+          "sha256": "fc29240da0db5eae886d7a40fefbff860935bfc1180c514a8d3143038c1b15fd",
+          "ms": 1106.42,
+          "transcript": "please bring up page 18"
+        }
+      ]
+    }
+  ],
+  "summaries": {
+    "2": {
+      "all": {
+        "count": 16,
+        "mean_ms": 1290.57,
+        "median_ms": 1222.12,
+        "p95_ms": 1740.84,
+        "min_ms": 1047.3,
+        "max_ms": 1740.84
+      },
+      "short": {
+        "count": 8,
+        "mean_ms": 1078.22,
+        "median_ms": 1085.56,
+        "p95_ms": 1107.27,
+        "min_ms": 1047.3,
+        "max_ms": 1107.27
+      },
+      "long": {
+        "count": 8,
+        "mean_ms": 1502.92,
+        "median_ms": 1448.4,
+        "p95_ms": 1740.84,
+        "min_ms": 1336.96,
+        "max_ms": 1740.84
+      },
+      "paired_speedup_median": 1.0
+    },
+    "3": {
+      "all": {
+        "count": 16,
+        "mean_ms": 951.92,
+        "median_ms": 911.22,
+        "p95_ms": 1285.24,
+        "min_ms": 776.38,
+        "max_ms": 1285.24
+      },
+      "short": {
+        "count": 8,
+        "mean_ms": 798.16,
+        "median_ms": 794.08,
+        "p95_ms": 829.72,
+        "min_ms": 776.38,
+        "max_ms": 829.72
+      },
+      "long": {
+        "count": 8,
+        "mean_ms": 1105.67,
+        "median_ms": 1073.92,
+        "p95_ms": 1285.24,
+        "min_ms": 992.71,
+        "max_ms": 1285.24
+      },
+      "paired_speedup_median": 1.349
+    },
+    "4": {
+      "all": {
+        "count": 16,
+        "mean_ms": 803.75,
+        "median_ms": 816.24,
+        "p95_ms": 1074.31,
+        "min_ms": 633.69,
+        "max_ms": 1074.31
+      },
+      "short": {
+        "count": 8,
+        "mean_ms": 690.22,
+        "median_ms": 661.07,
+        "p95_ms": 830.25,
+        "min_ms": 633.69,
+        "max_ms": 830.25
+      },
+      "long": {
+        "count": 8,
+        "mean_ms": 917.28,
+        "median_ms": 884.41,
+        "p95_ms": 1074.31,
+        "min_ms": 811.74,
+        "max_ms": 1074.31
+      },
+      "paired_speedup_median": 1.635
+    }
+  },
+  "mismatches_vs_2_threads": [],
+  "baseline_repeated_transcript_identical": true,
+  "final_hardware": {
+    "temp": "temp=74.5'C",
+    "throttled": "throttled=0x0"
+  },
+  "elapsed_s": 93.17
+}

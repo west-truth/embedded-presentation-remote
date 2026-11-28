@@ -1,0 +1,14 @@
+language: ko
+settings:
+  ignore_whitespace: true
+lists:
+  number_text:
+    wildcard: true
+expansion_rules:
+  action: "(가[(줘|주세요|죠)]|돌아가[(줘|주세요|죠)]|보여[(줘|주세요)]|이동[(해|해줘|해주세요)]|열어[(줘|주세요)]|넘겨[(줘|주세요)])"
+intents:
+  GoToPage:
+    data:
+      - sentences:
+          - "[(아까|다시)]{number_text:page}[번](쪽|페이지|슬라이드)[(으로|로|을|를)][다시][<action>]"
+          - "[(아까|다시)](쪽|페이지|슬라이드)[번호]{number_text:page}[번][(으로|로)][다시][<action>]"

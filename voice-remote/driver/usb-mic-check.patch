@@ -1,0 +1,134 @@
+--- a/sound/usb/card.h
++++ b/sound/usb/card.h
+@@ -183,6 +183,12 @@
+ 	unsigned long flags;
+ 	unsigned int speed;		/* USB_SPEED_XXX */
+ 
++	/* First five seconds of this capture, in native S16_LE mono samples. */
++	bool mic_meter;
++	unsigned int mic_peak;
++	unsigned int mic_clipped;
++	unsigned int mic_samples;
++
+ 	u64 formats;			/* format bitmasks (all or'ed) */
+ 	unsigned int num_formats;		/* number of supported audio formats (list) */
+ 	struct list_head fmt_list;	/* format list */
+--- a/sound/usb/stream.c
++++ b/sound/usb/stream.c
+@@ -72,6 +72,36 @@
+ 	}
+ }
+ 
++/* One read returns a consistent snapshot for this PCM device. */
++static int mic_stats_info(struct snd_kcontrol *ctl, struct snd_ctl_elem_info *info)
++{
++	info->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
++	info->count = 3;
++	info->value.integer.min = 0;
++	info->value.integer.max = 48000 * 5;
++	return 0;
++}
++
++static int mic_stats_get(struct snd_kcontrol *ctl, struct snd_ctl_elem_value *value)
++{
++	struct snd_usb_substream *subs = snd_kcontrol_chip(ctl);
++	long *result = value->value.integer.value;
++
++	guard(spinlock_irqsave)(&subs->lock);
++	result[0] = subs->mic_peak;
++	result[1] = subs->mic_clipped;
++	result[2] = subs->mic_samples;
++	return 0;
++}
++
++static const struct snd_kcontrol_new mic_stats_control = {
++	.iface = SNDRV_CTL_ELEM_IFACE_PCM,
++	.name = "Mic Check Stats",
++	.access = SNDRV_CTL_ELEM_ACCESS_READ | SNDRV_CTL_ELEM_ACCESS_VOLATILE,
++	.info = mic_stats_info,
++	.get = mic_stats_get,
++};
++
+ /*
+  * initialize the substream instance.
+  */
+@@ -114,6 +144,19 @@
+ 	}
+ 
+ 	snd_usb_preallocate_buffer(subs);
++
++	if (stream == SNDRV_PCM_STREAM_CAPTURE &&
++	    as->chip->usb_id == USB_ID(0x08bb, 0x2902)) {
++		struct snd_kcontrol *ctl = snd_ctl_new1(&mic_stats_control, subs);
++
++		if (ctl) {
++			ctl->id.device = as->pcm->device;
++			if (snd_ctl_add(as->chip->card, ctl) == 0)
++				subs->mic_meter = true;
++		}
++		if (!subs->mic_meter)
++			dev_warn(&subs->dev->dev, "could not register Mic Check Stats\n");
++	}
+ }
+ 
+ /* kctl callbacks for usb-audio channel maps */
+--- a/sound/usb/pcm.c
++++ b/sound/usb/pcm.c
+@@ -5,6 +5,7 @@
+ #include <linux/init.h>
+ #include <linux/slab.h>
+ #include <linux/bitrev.h>
++#include <linux/unaligned.h>
+ #include <linux/ratelimit.h>
+ #include <linux/usb.h>
+ #include <linux/usb/audio.h>
+@@ -1311,6 +1312,28 @@
+ 	return 0;
+ }
+ 
++/* Called under subs->lock, once per received USB packet. */
++static void measure_mic_packet(struct snd_usb_substream *subs,
++			       struct snd_pcm_runtime *runtime,
++			       const u8 *data, unsigned int bytes)
++{
++	unsigned int count, i;
++
++	if (!subs->mic_meter || runtime->format != SNDRV_PCM_FORMAT_S16_LE ||
++	    runtime->channels != 1 || runtime->rate > 48000)
++		return;
++
++	count = min(bytes / 2, 5 * runtime->rate - subs->mic_samples);
++	for (i = 0; i < count; i++) {
++		int sample = (s16)get_unaligned_le16(data + 2 * i);
++
++		subs->mic_peak = max(subs->mic_peak, (unsigned int)abs(sample));
++		if (sample == -32768 || sample == 32767)
++			subs->mic_clipped++;
++	}
++	subs->mic_samples += count;
++}
++
+ /* Since a URB can handle only a single linear buffer, we must use double
+  * buffering when the data to be transferred overflows the buffer boundary.
+  * To avoid inconsistencies when updating hwptr_done, we use double buffering
+@@ -1367,6 +1390,8 @@
+ 		}
+ 		/* update the current pointer */
+ 		scoped_guard(spinlock_irqsave, &subs->lock) {
++			if (!urb->iso_frame_desc[i].status)
++				measure_mic_packet(subs, runtime, cp, bytes);
+ 			oldptr = subs->hwptr_done;
+ 			subs->hwptr_done += bytes;
+ 			if (subs->hwptr_done >= subs->buffer_bytes)
+@@ -1773,6 +1798,11 @@
+ 
+ 	switch (cmd) {
+ 	case SNDRV_PCM_TRIGGER_START:
++		scoped_guard(spinlock_irqsave, &subs->lock) {
++			subs->mic_peak = 0;
++			subs->mic_clipped = 0;
++			subs->mic_samples = 0;
++		}
+ 		err = start_endpoints(subs);
+ 		if (err < 0)
+ 			return err;

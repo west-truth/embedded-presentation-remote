@@ -1,0 +1,403 @@
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+
+
+DESKTOP = Path(__file__).resolve().parent
+PROJECT = DESKTOP.parent
+TEST_PDF = DESKTOP / "test-slides.pdf"
+TEST_TITLE = f"{TEST_PDF.name} - "
+VOICE_OPTIONS = {
+    "local-en": ("시연 · 영어 번호 / next / previous", "en", "one two", ["--slide-commands"]),
+    "local-ko": ("한국어 · 제목과 별칭", "ko", "다음 장", ["--local"]),
+    "digits-en": ("영어 숫자만", "en", "one two", ["--digits"]),
+    "gemini-ko": ("Gemini · 한국어 음성 도구", "ko", "다음 장 보여 줘", ["--natural", "gemini"]),
+    "jev-tools-ko": ("Jev · 한국어 발표 도구", "ko", "2분 맞추고 바로 시작해", ["--natural", "jev-tools"]),
+    "gemini-en": ("Gemini · 영어 음성 도구", "en", "Show the next slide", ["--natural", "gemini"]),
+    "kev-en": ("영어 자연어 · Kev (PC)", "en", "Show me slide twelve", ["--natural", "kev"]),
+    "gemma-en": ("영어 자연어 · Gemma (PC)", "en", "Let's move on", ["--natural", "gemma"]),
+    "stream-gemma-en": ("빠른 영어 · Gemma (PC)", "en", "Next slide, thanks", ["--natural", "gemma", "--stream"]),
+    "stream-kev-en": ("빠른 영어 · Kev (PC)", "en", "Next slide, thanks", ["--natural", "kev", "--stream"]),
+    "ko": ("한국어 문장", "ko", "열두 쪽으로", []),
+    "en": ("영어 문장", "en", "Go to page twelve", []),
+}
+
+
+def command(*args, timeout=10, check=True):
+    result = subprocess.run(args, cwd=PROJECT, capture_output=True, text=True, timeout=timeout)
+    if check and result.returncode:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f"{args[0]} 실행 실패")
+    return result.stdout.strip()
+
+
+def wait_for(observe, seconds, message):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        result = observe()
+        if result:
+            return result
+        time.sleep(0.15)
+    raise RuntimeError(message)
+
+
+def page_info(window, pdf=TEST_PDF):
+    title = command("xdotool", "getwindowname", window, check=False)
+    match = re.fullmatch(re.escape(pdf.name) + r" - (\d+)/(\d+)", title)
+    return (int(match[1]), int(match[2])) if match else (None, None)
+
+
+def confirm_move(window, before, action, pdf):
+    _, total = page_info(window, pdf)
+    if total is None:
+        return "PDF 쪽수 확인 실패"
+    if action.isdecimal():
+        target = int(action)
+    elif before is not None:
+        target = min(total, before + 1) if action == "NEXT" else max(1, before - 1)
+    else:
+        return "PDF 쪽수 확인 실패"
+    try:
+        wait_for(lambda: page_info(window, pdf)[0] == target, 1, "PDF 쪽수 확인 실패")
+        return f"MuPDF 화면 확인: {target}/{total}쪽"
+    except RuntimeError:
+        return f"요청한 {target}쪽을 확인하지 못했습니다. 현재 화면: {page_info(window, pdf)[0]}"
+
+
+class TestWindow(Gtk.ApplicationWindow):
+    def __init__(self, application, local_only=False):
+        super().__init__(application=application, title="Voice Remote Local" if local_only else "Voice Remote")
+        self.local_only = local_only
+        self.set_default_size(480, 430)
+        self.move(32, 104)
+        self.screen_width = self.get_screen().get_width()
+        self.busy = False
+        self.voice_on = False
+        self.stop_requested = threading.Event()
+        self.voice = None
+        self.voice_thread = None
+        self.viewer = None
+        self.closed = False
+
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=18)
+        self.add(panel)
+        heading = Gtk.Label(label="로컬 발표 리모컨" if local_only else "음성 발표 리모컨", xalign=0)
+        heading.get_style_context().add_class("heading")
+        panel.pack_start(heading, False, False, 0)
+
+        language_row = Gtk.Box(spacing=10)
+        language_row.pack_start(Gtk.Label(label="음성 인식", xalign=0), False, False, 0)
+        self.language = Gtk.ComboBoxText()
+        for option, (label, _, _, _) in VOICE_OPTIONS.items():
+            if option.startswith("local-") == local_only:
+                self.language.append(option, label)
+        self.language.set_active_id("local-en" if local_only else "gemini-ko")
+        language_row.pack_start(self.language, False, False, 0)
+        panel.pack_start(language_row, False, False, 0)
+        pdf_row = Gtk.Box(spacing=10)
+        pdf_row.pack_start(Gtk.Label(label="발표 PDF" if local_only else "Gemini 발표 PDF", xalign=0), False, False, 0)
+        self.pdf = Gtk.FileChooserButton(title="발표 PDF 선택", action=Gtk.FileChooserAction.OPEN)
+        only_pdf = Gtk.FileFilter()
+        only_pdf.set_name("PDF")
+        only_pdf.add_mime_type("application/pdf")
+        self.pdf.add_filter(only_pdf)
+        lecture = Path.home() / "Documents/W10_Device_Driver.pdf"
+        self.pdf.set_filename(str(lecture if lecture.is_file() else TEST_PDF))
+        pdf_row.pack_start(self.pdf, True, True, 0)
+        panel.pack_start(pdf_row, False, False, 0)
+        self.language.connect("changed", lambda *_: self.update_buttons())
+
+        buttons = Gtk.Box(spacing=8, homogeneous=True)
+        panel.pack_start(buttons, False, False, 0)
+        self.led_button = Gtk.Button(label="LED 2초 켜기")
+        self.page_button = Gtk.Button(label="12쪽 이동 테스트")
+        self.voice_button = Gtk.Button(label="음성 테스트 시작")
+        for button in (self.led_button, self.page_button, self.voice_button):
+            buttons.pack_start(button, True, True, 0)
+        self.voice_button.get_style_context().add_class("suggested-action")
+        self.led_button.connect("clicked", lambda _: self.start_test(self.test_led, "LED 확인 중"))
+        self.page_button.connect("clicked", lambda _: self.start_test(self.test_page, "12쪽 이동 확인 중"))
+        self.voice_button.connect("clicked", self.toggle_voice)
+
+        self.status = Gtk.Label(label="테스트 버튼을 선택하세요.", xalign=0, wrap=True)
+        self.status.get_style_context().add_class("status")
+        panel.pack_start(self.status, False, False, 0)
+        self.timer_label = Gtk.Label(label="발표 타이머 · 미설정", xalign=0)
+        panel.pack_start(self.timer_label, False, False, 0)
+        panel.pack_start(Gtk.Label(label="실행 로그", xalign=0), False, False, 0)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_shadow_type(Gtk.ShadowType.IN)
+        panel.pack_start(scroller, True, True, 0)
+        self.log = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR)
+        self.log.set_left_margin(10)
+        self.log.set_right_margin(10)
+        self.log.set_top_margin(8)
+        scroller.add(self.log)
+        self.connect("destroy", self.on_close)
+
+    def update_buttons(self):
+        self.led_button.set_sensitive(not self.busy and not self.voice_on)
+        self.page_button.set_sensitive(not self.busy and not self.voice_on)
+        self.voice_button.set_sensitive(not self.busy)
+        self.language.set_sensitive(not self.busy and not self.voice_on)
+        self.pdf.set_sensitive((self.local_only or self.language.get_active_id().startswith("gemini-"))
+                               and not self.busy and not self.voice_on)
+        self.voice_button.set_label("음성 테스트 종료" if self.voice_on else "음성 테스트 시작")
+
+    def report(self, message, status=None):
+        if self.closed:
+            return
+        if status:
+            self.status.set_text(status)
+        if message:
+            buffer = self.log.get_buffer()
+            buffer.insert(buffer.get_end_iter(), f"[{time.strftime('%H:%M:%S')}] {message.rstrip()}\n")
+            mark = buffer.create_mark(None, buffer.get_end_iter(), False)
+            self.log.scroll_to_mark(mark, 0, False, 0, 0)
+            buffer.delete_mark(mark)
+
+    def show_timer(self, state):
+        if self.closed:
+            return
+        labels = {"IDLE": "미설정", "PAUSED": "대기 / 일시정지", "RUNNING": "진행 중", "FINISHED": "종료"}
+        minutes, seconds = divmod(state["remaining_seconds"], 60)
+        elapsed_m, elapsed_s = divmod(state["elapsed_seconds"], 60)
+        self.timer_label.set_text(f"발표 타이머 · {labels[state['state']]} · 남음 {minutes:02}:{seconds:02}"
+                                 f" / 경과 {elapsed_m:02}:{elapsed_s:02}")
+
+    def start_test(self, test, status):
+        self.busy = True
+        self.update_buttons()
+        self.report(status, status)
+        threading.Thread(target=self.run_test, args=(test,), daemon=True).start()
+
+    def run_test(self, test):
+        try:
+            summary = test()
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+            summary = f"테스트 실패: {error}"
+        GLib.idle_add(self.finish_test, summary)
+
+    def finish_test(self, summary):
+        if self.closed:
+            return
+        self.busy = False
+        self.update_buttons()
+        self.report(summary, summary)
+
+    def test_led(self):
+        return command("bash", str(DESKTOP / "run-tests.sh"), "led")
+
+    def open_demo(self, pdf=TEST_PDF):
+        if self.viewer and self.viewer.poll() is None:
+            self.viewer.terminate()
+            self.viewer.wait(timeout=3)
+        window_search = ("xdotool", "search", "--onlyvisible", "--name", "^" + re.escape(pdf.name) + " - ")
+        previous = set(command(*window_search, check=False).split())
+        self.viewer = subprocess.Popen(
+            ["mupdf-gl", "-r", "64", str(pdf), "1"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+        def new_viewer():
+            if self.viewer.poll() is not None:
+                raise RuntimeError("MuPDF가 테스트 PDF를 열지 못했습니다.")
+            for window in command(*window_search, check=False).split():
+                if window not in previous:
+                    return window
+            return None
+
+        window = wait_for(new_viewer, 8, "MuPDF 창이 열리지 않았습니다.")
+        if self.screen_width >= 1440:
+            x = min(530, self.screen_width - 880)
+            command("xdotool", "windowmove", window, str(x), "125", check=False)
+        title = command("xdotool", "getwindowname", window)
+        if page_info(window, pdf)[0] != 1:
+            raise RuntimeError(f"테스트 PDF가 1쪽에서 열리지 않았습니다. ({title})")
+        command("wlrctl", "toplevel", "focus", f"title:{title}", timeout=3)
+        wait_for(lambda: command("xdotool", "getwindowfocus", check=False) == window,
+                 4, "PDF 창에 초점을 둘 수 없습니다. 다른 메뉴를 닫고 다시 눌러 주세요.")
+        return window
+
+    def test_page(self):
+        window = self.open_demo()
+        GLib.idle_add(self.report, "MuPDF 1쪽 확인. 가상 키보드로 1, 2, g를 보냅니다.")
+        command("bash", str(DESKTOP / "run-tests.sh"), "page")
+        wait_for(lambda: command("xdotool", "getwindowname", window, check=False) == f"{TEST_TITLE}12/30",
+                 4, "가상 키를 보냈지만 MuPDF에서 12쪽이 확인되지 않았습니다.")
+        return "통과: MuPDF가 1쪽에서 12쪽으로 이동했습니다."
+
+    def toggle_voice(self, _button):
+        if self.voice_on:
+            self.stop_voice()
+            self.report("음성 테스트 종료 요청", "음성 테스트를 정리하는 중")
+            return
+        self.voice_on = True
+        self.stop_requested.clear()
+        self.update_buttons()
+        option = self.language.get_active_id()
+        self.report(f"{VOICE_OPTIONS[option][0]} 테스트를 시작합니다.", "PDF와 음성 모델을 여는 중")
+        pdf = Path(self.pdf.get_filename() or TEST_PDF) if self.local_only or option.startswith("gemini-") else TEST_PDF
+        self.voice_thread = threading.Thread(target=self.run_voice, args=(option, pdf))
+        self.voice_thread.start()
+
+    def run_voice(self, option, pdf):
+        summary = "음성 테스트를 종료했습니다."
+        _, language, example, flags = VOICE_OPTIONS[option]
+        try:
+            window = self.open_demo(pdf)
+            child_env = {**os.environ, "VOICE_PDF_WINDOW": window, "PYTHONIOENCODING": "utf-8"}
+            if option == "local-en":
+                _, pages = page_info(window, pdf)
+                if pages is None:
+                    raise RuntimeError("선택한 PDF의 쪽수를 읽지 못했습니다.")
+                child_env.update(VOICE_PDF_PATH=str(pdf), VOICE_PAGE_COUNT=str(pages))
+                GLib.idle_add(self.report, f"{pdf.name} · 1~{pages}쪽. 예: twelve, one two, next, previous")
+            elif self.local_only or option.startswith("gemini-"):
+                flags = [*flags, "--pdf", str(pdf)]
+                info = ("이 Pi에서 제목과 별칭을 찾습니다." if self.local_only else
+                        "Gemini가 원음으로 도구를 선택합니다. 자료 찾기와 시간 설정만 도구별로 한 번 더 판단합니다.")
+                GLib.idle_add(self.report, f"발표 자료: {pdf.name}. {info}")
+            if not self.stop_requested.is_set():
+                with subprocess.Popen(
+                    ["bash", str(DESKTOP / "run-tests.sh"), "voice", language, *flags], cwd=PROJECT,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", bufsize=1,
+                    env=child_env,
+                    start_new_session=True,
+                ) as process:
+                    self.voice = process
+                    if self.stop_requested.is_set():
+                        self.stop_voice()
+                    before = None
+                    for line in process.stdout:
+                        status = None
+                        if "Ready." in line:
+                            status = f"버튼을 누르고 LED가 켜지면 ‘{example}’라고 말한 뒤 떼세요."
+                        elif "Recording started" in line:
+                            status = "녹음 중. 말한 뒤 버튼을 떼세요."
+                        elif "Recording stopped" in line:
+                            before, _ = page_info(window, pdf)
+                            status = "녹음 완료. 음성 명령을 확인하는 중"
+                        elif line.startswith("TimerStatus "):
+                            try:
+                                GLib.idle_add(self.show_timer, json.loads(line[len("TimerStatus "):]))
+                            except (ValueError, KeyError, TypeError):
+                                GLib.idle_add(self.report, "타이머 상태를 읽지 못했습니다.")
+                            continue
+                        elif line.startswith("TimerEvent "):
+                            event = line.strip().split()[-1]
+                            status = ({"MILESTONE_180": "발표 시간 3분 남음", "MILESTONE_120": "발표 시간 2분 남음",
+                                       "MILESTONE_60": "발표 시간 1분 남음", "FINISHED": "발표 시간 종료",
+                                       "IDLE_RESET": "미사용 타이머 초기화"}.get(event, event))
+                            line = status
+                        elif line.startswith("ToolResult "):
+                            result = json.loads(line[len("ToolResult "):])
+                            selected = result["command"]
+                            if not result["executed"]:
+                                status = "실행할 명령이 없거나 PDF 창이 바뀌었습니다."
+                            else:
+                                action = selected["action"]
+                                target = {"next_slide": "NEXT", "previous_slide": "PREVIOUS",
+                                          "first_slide": "1"}.get(action)
+                                if action == "last_slide":
+                                    target = str(page_info(window, pdf)[1])
+                                elif action == "go_to_page":
+                                    target = str(selected["value"])
+                                if target:
+                                    status = confirm_move(window, selected["page_before"], target, pdf)
+                                else:
+                                    status = {"fullscreen": "전체화면 전환 키 전송", "zoom_in": "확대 키 전송",
+                                              "zoom_out": "축소 키 전송", "set_timer": "발표 시간 설정",
+                                              "set_start_timer": "시간 설정 후 타이머 시작", "start_timer": "타이머 시작 / 재개",
+                                              "pause_timer": "타이머 일시정지", "reset_timer": "타이머 초기화",
+                                              "timer_status": "남은 시간 표시"}.get(action, action)
+                                status += f" ({result['after_release_ms'] / 1000:.2f}초)"
+                        elif line.startswith("ToolError "):
+                            status = line[len("ToolError "):].strip()
+                        elif "판단 실패" in line:
+                            status = line.strip()
+                        elif line.startswith(("받아쓰기 생략:", "명령 처리 생략:")):
+                            status = line.strip()
+                        elif line.startswith("PDF window unavailable"):
+                            status = "PDF 창을 찾지 못해 이동 키를 보내지 않았습니다."
+                        elif "No valid page command" in line:
+                            page, total = page_info(window, pdf)
+                            status = "이동 키를 보내지 않았습니다."
+                            if page is not None:
+                                status += f" 현재 화면: {page}/{total}쪽"
+                            line = status
+                        elif "PC classifier unavailable" in line:
+                            status = "PC 판단 모델에 연결할 수 없어 현재 페이지를 유지합니다."
+                        elif match := re.fullmatch(r"Page (NEXT|PREVIOUS|\d+) keys sent (\d+) ms after release\s*", line):
+                            status = confirm_move(window, before, match[1], pdf)
+                            line = f"{line.rstrip()}\n{status}"
+                            status += f" (버튼을 뗀 뒤 키 전송까지 {int(match[2]) / 1000:.2f}초)"
+                        GLib.idle_add(self.report, line, status)
+                    if process.wait() and not self.stop_requested.is_set():
+                        summary = "음성 테스트가 중단됐습니다. 위 로그를 확인하세요."
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+            summary = f"음성 테스트 실패: {error}"
+        finally:
+            self.voice = None
+            GLib.idle_add(self.finish_voice, summary)
+
+    def finish_voice(self, summary):
+        if self.closed:
+            return
+        self.voice_on = False
+        self.timer_label.set_text("발표 타이머 · 리모컨 종료")
+        self.update_buttons()
+        self.report(summary, summary)
+
+    def stop_voice(self):
+        self.stop_requested.set()
+        process = self.voice
+        if process and process.poll() is None:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+
+    def on_close(self, _window):
+        self.closed = True
+        self.stop_voice()
+        if self.viewer and self.viewer.poll() is None:
+            self.viewer.terminate()
+        if self.voice_thread is not None:
+            self.voice_thread.join(timeout=3)
+
+
+def activate(application):
+    window = application.get_active_window()
+    if window is None:
+        styles = Gtk.CssProvider()
+        styles.load_from_data(b"""
+          * { font-family: NanumGothic, sans-serif; }
+          .heading { font-size: 20px; font-weight: bold; }
+          .status { background: #edf4fb; color: #172d46; padding: 10px; border-radius: 5px; }
+          button { min-height: 36px; }
+          textview { font-family: 'DejaVu Sans Mono', NanumGothic, monospace; font-size: 12px; }
+        """)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), styles,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        window = TestWindow(application, application.get_application_id() == "kr.team8.VoiceRemoteLocal")
+        window.show_all()
+    window.present()
+
+
+if __name__ == "__main__":
+    app_id = "kr.team8.VoiceRemoteLocal" if sys.argv[1:] == ["--local"] else "kr.team8.VoiceRemoteTest"
+    app = Gtk.Application(application_id=app_id)
+    app.connect("activate", activate)
+    raise SystemExit(app.run([sys.argv[0]]))

@@ -1,0 +1,252 @@
+{
+  "page-ko-wav-01": {
+    "transcript": "이제 다음 슬라이드 를 띄워 주세요.",
+    "stt_ms": 1194.335,
+    "use_itn": true
+  },
+  "page-ko-wav-05": {
+    "transcript": "열2번째 슬라이드를 외워줄 수 있나요?",
+    "stt_ms": 966.096,
+    "use_itn": true
+  },
+  "page-ko-wav-08": {
+    "transcript": "아직 12 쪽 으로 넘 기지 마세요.",
+    "stt_ms": 810.242,
+    "use_itn": true
+  },
+  "timer-01": {
+    "transcript": "열2 분 타이머 맞춰 줘.",
+    "stt_ms": 717.188,
+    "use_itn": true
+  },
+  "timer-09": {
+    "transcript": "타이머 잠깐 멈춰 죠.",
+    "stt_ms": 681.667,
+    "use_itn": true
+  },
+  "timer-13": {
+    "transcript": "이 분 으로 맞 추고 바로 시작 해.",
+    "stt_ms": 808.257,
+    "use_itn": true
+  },
+  "page-ko-wav-02": {
+    "transcript": "다음 장을 한번 볼까요?",
+    "stt_ms": 873.706,
+    "use_itn": true
+  },
+  "page-ko-wav-03": {
+    "transcript": "방금 보던 슬라이 드로 한 장만 돌아가 주세요.",
+    "stt_ms": 1082.867,
+    "use_itn": true
+  },
+  "page-ko-wav-04": {
+    "transcript": "바로 앞 페이 지를 다시 보여 주세요.",
+    "stt_ms": 876.238,
+    "use_itn": true
+  },
+  "page-ko-wav-06": {
+    "transcript": "23 쪽 으로 바로 넘어가 주세요.",
+    "stt_ms": 828.794,
+    "use_itn": true
+  },
+  "page-ko-wav-07": {
+    "transcript": "다음 장 에서 예산 을 설 명하 겠 습니다.",
+    "stt_ms": 912.848,
+    "use_itn": true
+  },
+  "page-new-01": {
+    "transcript": "두 번째 장 으로 가 주세요.",
+    "stt_ms": 713.805,
+    "use_itn": true
+  },
+  "page-new-02": {
+    "transcript": "12 쪽 을 다시떼워 주세요.",
+    "stt_ms": 765.192,
+    "use_itn": true
+  },
+  "page-new-03": {
+    "transcript": "22 번째 페이지 보여 줘.",
+    "stt_ms": 763.849,
+    "use_itn": true
+  },
+  "page-new-04": {
+    "transcript": "이 페이로 가져 두 번째 페이지.",
+    "stt_ms": 977.88,
+    "use_itn": true
+  },
+  "page-new-05": {
+    "transcript": "12 페이 지로 이동 해 줘.",
+    "stt_ms": 663.328,
+    "use_itn": true
+  },
+  "page-new-06": {
+    "transcript": "22 쪽 으로 갈게요.",
+    "stt_ms": 597.54,
+    "use_itn": true
+  },
+  "page-new-07": {
+    "transcript": "6쪽 열어 줘.",
+    "stt_ms": 521.281,
+    "use_itn": true
+  },
+  "page-new-08": {
+    "transcript": "여려섯 번째 슬라이드로 가 죠.",
+    "stt_ms": 771.588,
+    "use_itn": true
+  },
+  "page-new-09": {
+    "transcript": "26 쪽 을떼워 주세요.",
+    "stt_ms": 688.443,
+    "use_itn": true
+  },
+  "page-new-10": {
+    "transcript": "11 번째 페이 지로 가자.",
+    "stt_ms": 695.911,
+    "use_itn": true
+  },
+  "page-new-11": {
+    "transcript": "21 쪽 으로.",
+    "stt_ms": 531.875,
+    "use_itn": true
+  },
+  "page-new-12": {
+    "transcript": "30 쪽 보여 줄래요.",
+    "stt_ms": 658.893,
+    "use_itn": true
+  },
+  "page-new-13": {
+    "transcript": "다음 으로 한 장 넘겨줘.",
+    "stt_ms": 673.979,
+    "use_itn": true
+  },
+  "page-new-14": {
+    "transcript": "직전 슬라이드로 돌아가 가자.",
+    "stt_ms": 715.545,
+    "use_itn": true
+  },
+  "page-new-15": {
+    "transcript": "이제 다음 페이지 볼게요.",
+    "stt_ms": 707.249,
+    "use_itn": true
+  },
+  "page-new-16": {
+    "transcript": "한 장만 뒤 로 보내 주세요.",
+    "stt_ms": 723.26,
+    "use_itn": true
+  },
+  "page-new-17": {
+    "transcript": "열2 쪽 으로 가지 지마.",
+    "stt_ms": 574.107,
+    "use_itn": true
+  },
+  "page-new-18": {
+    "transcript": "두 쪽 하고 12족 중 어디 였지?",
+    "stt_ms": 807.891,
+    "use_itn": true
+  },
+  "page-new-19": {
+    "transcript": "다음 장은 조금 있 다가 볼 거예요.",
+    "stt_ms": 806.22,
+    "use_itn": true
+  },
+  "page-new-20": {
+    "transcript": "31 페이지 보여 줘.",
+    "stt_ms": 636.112,
+    "use_itn": true
+  },
+  "page-new-21": {
+    "transcript": "16 쪽 에 그래프 가 있 어요.",
+    "stt_ms": 712.66,
+    "use_itn": true
+  },
+  "page-new-22": {
+    "transcript": "화면 그대로 잠깐 기다려 줘.",
+    "stt_ms": 776.293,
+    "use_itn": true
+  },
+  "page-new-23": {
+    "transcript": "앞 으로 두 장 넘겨져.",
+    "stt_ms": 652.148,
+    "use_itn": true
+  },
+  "page-new-24": {
+    "transcript": "11 쪽 아니면 스 한 쪽 이 었 던 것 같.",
+    "stt_ms": 999.786,
+    "use_itn": true
+  },
+  "timer-02": {
+    "transcript": "12 분 30 초로 설 정해 줘.",
+    "stt_ms": 808.487,
+    "use_itn": true
+  },
+  "timer-03": {
+    "transcript": "30 초 타이머 맞춰 줘.",
+    "stt_ms": 737.259,
+    "use_itn": true
+  },
+  "timer-04": {
+    "transcript": "1 분 5 초로 맞춰 줘.",
+    "stt_ms": 677.531,
+    "use_itn": true
+  },
+  "timer-05": {
+    "transcript": "스무 한 분 으로 타이머 설 정해 줘.",
+    "stt_ms": 830.867,
+    "use_itn": true
+  },
+  "timer-06": {
+    "transcript": "한 시간 반 타이머 맞춰 줘.",
+    "stt_ms": 751.128,
+    "use_itn": true
+  },
+  "timer-07": {
+    "transcript": "12 분 아니 15 분 으로 맞춰 져.",
+    "stt_ms": 994.313,
+    "use_itn": true
+  },
+  "timer-08": {
+    "transcript": "발표 타업 시작 해.",
+    "stt_ms": 679.101,
+    "use_itn": true
+  },
+  "timer-10": {
+    "transcript": "멈춘 타이머 다시 이어서 시작 해.",
+    "stt_ms": 913.137,
+    "use_itn": true
+  },
+  "timer-11": {
+    "transcript": "시간 얼마나 남 았 어.",
+    "stt_ms": 652.417,
+    "use_itn": true
+  },
+  "timer-12": {
+    "transcript": "타이머 초기화 해 줘.",
+    "stt_ms": 615.056,
+    "use_itn": true
+  },
+  "timer-14": {
+    "transcript": "타임머 12 분 으로 설정 하마.",
+    "stt_ms": 806.133,
+    "use_itn": true
+  },
+  "timer-15": {
+    "transcript": "발표 시 간은 12 분 정도 걸립니다.",
+    "stt_ms": 948.062,
+    "use_itn": true
+  },
+  "timer-16": {
+    "transcript": "12분이나 15분 중에 뭐가 좋을까?",
+    "stt_ms": 903.886,
+    "use_itn": true
+  },
+  "timer-17": {
+    "transcript": "121 분 타이머 설 정해.",
+    "stt_ms": 775.114,
+    "use_itn": true
+  },
+  "timer-18": {
+    "transcript": "마이너스 2 분 타이머 맞춰 죠.",
+    "stt_ms": 826.191,
+    "use_itn": true
+  }
+}

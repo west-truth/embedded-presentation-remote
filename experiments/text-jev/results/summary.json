@@ -1,0 +1,43 @@
+{
+  "initial_50": {
+    "n": 50,
+    "exact": 36,
+    "median_total_ms": 1120.6,
+    "median_api_ms": 362.5,
+    "failed": [
+      "page-ko-wav-03",
+      "page-ko-wav-07",
+      "page-new-04",
+      "page-new-05",
+      "page-new-08",
+      "page-new-18",
+      "page-new-20",
+      "page-new-23",
+      "page-new-24",
+      "timer-05",
+      "timer-14",
+      "timer-15",
+      "timer-17",
+      "timer-18"
+    ]
+  },
+  "changed_failed_cases_only": {
+    "n": 14,
+    "exact": 12,
+    "median_total_ms": 1175.2,
+    "median_api_ms": 358.7,
+    "failed": [
+      "page-new-08",
+      "timer-14"
+    ]
+  },
+  "additional_typed_text": {
+    "n": 6,
+    "exact": 6,
+    "median_total_ms": 365.4,
+    "median_api_ms": 365.2,
+    "failed": []
+  },
+  "api_calls": 70,
+  "note": "The final version was checked on failed cases and additional typed text, not independently rerun on all 50 audio cases."
+}

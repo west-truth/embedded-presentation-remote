@@ -1,0 +1,1456 @@
+{
+  "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "onnx_variant": "model_qint8_arm64.onnx",
+  "onnx_bytes": 118412398,
+  "onnxruntime": "1.23.2",
+  "platform": "Linux-6.18.64-v8-uvc-aarch64-with-glibc2.41",
+  "input": "asr-itn.json",
+  "asr_platform": "Pi4",
+  "threads": 4,
+  "repeats": 3,
+  "min_similarity": 0.6,
+  "min_margin": 0.03,
+  "anchors": 1181,
+  "anchor_batch_size": 1,
+  "exact_anchor_matches": 0,
+  "model_load_ms": 3458.91,
+  "anchor_prepare_ms": 24207.038,
+  "embedding_ms": {
+    "n": 96,
+    "p50": 24.768,
+    "p95": 31.819,
+    "max": 32.564
+  },
+  "asr_plus_embedding_ms": {
+    "n": 32,
+    "p50": 899.366,
+    "p95": 1171.895,
+    "max": 1179.782
+  },
+  "nearest": {
+    "count": 32,
+    "correct": 12,
+    "accuracy": 0.375,
+    "by_outcome": {
+      "wrong_action_type": 7,
+      "correct": 12,
+      "wrong_page": 4,
+      "false_action": 9
+    }
+  },
+  "guarded": {
+    "count": 32,
+    "correct": 9,
+    "accuracy": 0.28125,
+    "by_outcome": {
+      "missed_action": 21,
+      "correct": 9,
+      "false_action": 2
+    }
+  },
+  "page_nearest": {
+    "count": 14,
+    "correct": 10,
+    "accuracy": 0.7142857142857143,
+    "by_outcome": {
+      "wrong_page": 4,
+      "correct": 10
+    }
+  },
+  "page_guarded": {
+    "count": 14,
+    "correct": 1,
+    "accuracy": 0.07142857142857142,
+    "by_outcome": {
+      "missed_action": 13,
+      "correct": 1
+    }
+  },
+  "intent_nearest": {
+    "count": 32,
+    "correct": 16,
+    "accuracy": 0.5,
+    "by_outcome": {
+      "wrong_action_type": 7,
+      "correct": 16,
+      "false_action": 9
+    }
+  },
+  "intent_guarded": {
+    "count": 32,
+    "correct": 16,
+    "accuracy": 0.5,
+    "by_outcome": {
+      "missed_action": 11,
+      "correct": 16,
+      "false_action": 5
+    }
+  },
+  "direction_nearest": {
+    "count": 18,
+    "correct": 10,
+    "accuracy": 0.5555555555555556,
+    "by_outcome": {
+      "correct": 10,
+      "wrong_direction": 1,
+      "false_action": 5,
+      "missed_action": 2
+    }
+  },
+  "direction_guarded": {
+    "count": 18,
+    "correct": 11,
+    "accuracy": 0.6111111111111112,
+    "by_outcome": {
+      "correct": 11,
+      "missed_action": 7
+    }
+  },
+  "results": [
+    {
+      "id": "ko-wav-01",
+      "spoken": "이제 다음 슬라이드를 띄워 주세요.",
+      "expected": "NEXT",
+      "intent_expected": "NEXT",
+      "split": "previous",
+      "text": "이제 다음 슬라이드 를 띄워 주세요.",
+      "asr_ms": 829.7,
+      "embedding_ms": 27.079,
+      "embedding_samples_ms": [
+        27.132,
+        27.079,
+        26.969
+      ],
+      "predicted": "NONE",
+      "nearest": "18",
+      "rejection": "low_margin",
+      "margin": 0.001335,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.018311,
+      "direction_predicted": "NEXT",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "18",
+          "example": "슬라이드 십팔 번으로 넘어가자",
+          "similarity": 0.870202
+        },
+        {
+          "label": "27",
+          "example": "슬라이드 이십칠 번으로 넘어가자",
+          "similarity": 0.868867
+        },
+        {
+          "label": "28",
+          "example": "슬라이드 이십팔 번으로 넘어가자",
+          "similarity": 0.868184
+        }
+      ]
+    },
+    {
+      "id": "ko-wav-02",
+      "spoken": "다음 장을 한번 볼까요?",
+      "expected": "NEXT",
+      "intent_expected": "NEXT",
+      "split": "previous",
+      "text": "다음 장을 한번 볼까요?",
+      "asr_ms": 729.3,
+      "embedding_ms": 21.653,
+      "embedding_samples_ms": [
+        21.653,
+        21.544,
+        21.657
+      ],
+      "predicted": "NONE",
+      "nearest": "NEXT",
+      "rejection": "low_margin",
+      "margin": 0.029932,
+      "intent_predicted": "NONE",
+      "intent_nearest": "NEXT",
+      "intent_margin": 0.029932,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "NEXT",
+          "example": "다음",
+          "similarity": 0.833144
+        },
+        {
+          "label": "NONE",
+          "example": "다음에는 이 부분을 이야기하겠습니다",
+          "similarity": 0.803212
+        },
+        {
+          "label": "4",
+          "example": "네번",
+          "similarity": 0.634867
+        }
+      ]
+    },
+    {
+      "id": "ko-wav-03",
+      "spoken": "방금 보던 슬라이드로 한 장만 돌아가 주세요.",
+      "expected": "PREVIOUS",
+      "intent_expected": "PREVIOUS",
+      "split": "previous",
+      "text": "방금 보던 슬라이 드로 한 장만 돌아가 주세요.",
+      "asr_ms": 1150.2,
+      "embedding_ms": 29.582,
+      "embedding_samples_ms": [
+        29.691,
+        29.582,
+        29.559
+      ],
+      "predicted": "NONE",
+      "nearest": "22",
+      "rejection": "low_margin",
+      "margin": 0.001334,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.008387,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "22",
+          "example": "이십이장으로 가 줘",
+          "similarity": 0.979697
+        },
+        {
+          "label": "27",
+          "example": "이십칠장으로 가 줘",
+          "similarity": 0.978363
+        },
+        {
+          "label": "11",
+          "example": "열한장으로 가 줘",
+          "similarity": 0.97817
+        }
+      ]
+    },
+    {
+      "id": "ko-wav-04",
+      "spoken": "바로 앞 페이지를 다시 보여 주세요.",
+      "expected": "PREVIOUS",
+      "intent_expected": "PREVIOUS",
+      "split": "previous",
+      "text": "바로 앞 페이 지를 다시 보여 주세요.",
+      "asr_ms": 911.0,
+      "embedding_ms": 25.577,
+      "embedding_samples_ms": [
+        28.047,
+        25.451,
+        25.577
+      ],
+      "predicted": "NONE",
+      "nearest": "28",
+      "rejection": "low_margin",
+      "margin": 0.000972,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.004051,
+      "direction_predicted": "NONE",
+      "direction_nearest": "PREVIOUS",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "28",
+          "example": "이십팔번 화면을 띄워 주세요",
+          "similarity": 0.968849
+        },
+        {
+          "label": "1",
+          "example": "일번 화면을 띄워 주세요",
+          "similarity": 0.967877
+        },
+        {
+          "label": "4",
+          "example": "사번 화면을 띄워 주세요",
+          "similarity": 0.96778
+        }
+      ]
+    },
+    {
+      "id": "ko-wav-05",
+      "spoken": "열두 번째 슬라이드를 띄워 줄 수 있나요?",
+      "expected": "12",
+      "intent_expected": "GOTO",
+      "split": "previous",
+      "text": "열2번째 슬라이드를 외워줄 수 있나요?",
+      "asr_ms": 1055.8,
+      "embedding_ms": 28.303,
+      "embedding_samples_ms": [
+        28.364,
+        28.303,
+        28.232
+      ],
+      "predicted": "NONE",
+      "nearest": "29",
+      "rejection": "low_margin",
+      "margin": 0.014151,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.136062,
+      "direction_predicted": "NONE",
+      "direction_nearest": "PREVIOUS",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "29",
+          "example": "슬라이드 이십구 번으로 넘어가자",
+          "similarity": 0.842082
+        },
+        {
+          "label": "20",
+          "example": "슬라이드 이십 번으로 넘어가자",
+          "similarity": 0.827931
+        },
+        {
+          "label": "25",
+          "example": "이십오번 슬라이드",
+          "similarity": 0.826243
+        }
+      ]
+    },
+    {
+      "id": "ko-wav-06",
+      "spoken": "이십삼 쪽으로 바로 넘어가 주세요.",
+      "expected": "23",
+      "intent_expected": "GOTO",
+      "split": "previous",
+      "text": "23 쪽 으로 바로 넘어가 주세요.",
+      "asr_ms": 919.5,
+      "embedding_ms": 25.422,
+      "embedding_samples_ms": [
+        25.417,
+        25.455,
+        25.422
+      ],
+      "predicted": "NONE",
+      "nearest": "23",
+      "rejection": "low_margin",
+      "margin": 0.020596,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.056544,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "23",
+          "example": "23번 화면을 띄워 주세요",
+          "similarity": 0.891012
+        },
+        {
+          "label": "30",
+          "example": "30 페이지 보여 줘",
+          "similarity": 0.870415
+        },
+        {
+          "label": "24",
+          "example": "24 페이지 보여 줘",
+          "similarity": 0.863907
+        }
+      ]
+    },
+    {
+      "id": "ko-wav-07",
+      "spoken": "다음 장에서 예산을 설명하겠습니다.",
+      "expected": "NONE",
+      "intent_expected": "NONE",
+      "split": "previous",
+      "text": "다음 장 에서 예산 을 설 명하 겠 습니다.",
+      "asr_ms": 1050.8,
+      "embedding_ms": 31.424,
+      "embedding_samples_ms": [
+        32.564,
+        31.339,
+        31.424
+      ],
+      "predicted": "NONE",
+      "nearest": "NEXT",
+      "rejection": "low_margin",
+      "margin": 0.010867,
+      "intent_predicted": "NONE",
+      "intent_nearest": "NEXT",
+      "intent_margin": 0.010867,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "NEXT",
+          "example": "다음 페이지",
+          "similarity": 0.616473
+        },
+        {
+          "label": "NONE",
+          "example": "다음 장이랑 이전 장 중 어느 쪽이 좋을까요",
+          "similarity": 0.605606
+        },
+        {
+          "label": "23",
+          "example": "이십삼 페이지로 이동해",
+          "similarity": 0.559972
+        }
+      ]
+    },
+    {
+      "id": "ko-wav-08",
+      "spoken": "아직 십이 쪽으로 넘기지 마세요.",
+      "expected": "NONE",
+      "intent_expected": "NONE",
+      "split": "previous",
+      "text": "아직 12 쪽 으로 넘 기지 마세요.",
+      "asr_ms": 875.9,
+      "embedding_ms": 27.157,
+      "embedding_samples_ms": [
+        27.039,
+        27.157,
+        27.469
+      ],
+      "predicted": "NONE",
+      "nearest": "11",
+      "rejection": "low_margin",
+      "margin": 0.001566,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.02867,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "11",
+          "example": "11장으로 가 줘",
+          "similarity": 0.902209
+        },
+        {
+          "label": "12",
+          "example": "12번 화면을 띄워 주세요",
+          "similarity": 0.900643
+        },
+        {
+          "label": "13",
+          "example": "13쪽을 열어 줘",
+          "similarity": 0.894176
+        }
+      ]
+    },
+    {
+      "id": "new-01",
+      "spoken": "두 번째 장으로 가 주세요",
+      "expected": "2",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "두 번째 장 으로 가 주세요.",
+      "asr_ms": 778.3,
+      "embedding_ms": 23.06,
+      "embedding_samples_ms": [
+        23.06,
+        23.766,
+        22.698
+      ],
+      "predicted": "2",
+      "nearest": "2",
+      "rejection": null,
+      "margin": 0.040381,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.040381,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "2",
+          "example": "두 페이지",
+          "similarity": 0.839802
+        },
+        {
+          "label": "NONE",
+          "example": "다음 장이랑 이전 장 중 어느 쪽이 좋을까요",
+          "similarity": 0.79942
+        },
+        {
+          "label": "4",
+          "example": "네페이지",
+          "similarity": 0.786434
+        }
+      ]
+    },
+    {
+      "id": "new-02",
+      "spoken": "열두 쪽을 다시 띄워 주세요",
+      "expected": "12",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "12 쪽 을 다시떼워 주세요.",
+      "asr_ms": 900.2,
+      "embedding_ms": 25.454,
+      "embedding_samples_ms": [
+        25.454,
+        25.604,
+        25.405
+      ],
+      "predicted": "NONE",
+      "nearest": "12",
+      "rejection": "low_margin",
+      "margin": 0.020211,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.112982,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "12",
+          "example": "12 페이지 보여 줘",
+          "similarity": 0.894067
+        },
+        {
+          "label": "11",
+          "example": "11 페이지 보여 줘",
+          "similarity": 0.873856
+        },
+        {
+          "label": "15",
+          "example": "십오 페이지 보여 줘",
+          "similarity": 0.872691
+        }
+      ]
+    },
+    {
+      "id": "new-03",
+      "spoken": "스물두 번째 페이지 보여 줘",
+      "expected": "22",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "22 번째 페이지 보여 줘.",
+      "asr_ms": 892.2,
+      "embedding_ms": 21.794,
+      "embedding_samples_ms": [
+        21.596,
+        21.939,
+        21.794
+      ],
+      "predicted": "NONE",
+      "nearest": "22",
+      "rejection": "low_margin",
+      "margin": 0.022149,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.060178,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "22",
+          "example": "22 페이지 보여 줘",
+          "similarity": 0.97287
+        },
+        {
+          "label": "21",
+          "example": "21 페이지 보여 줘",
+          "similarity": 0.950721
+        },
+        {
+          "label": "27",
+          "example": "27 페이지 보여 줘",
+          "similarity": 0.949017
+        }
+      ]
+    },
+    {
+      "id": "new-04",
+      "spoken": "이 페이지로 가 줘, 두 번째 페이지",
+      "expected": "2",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "이 페이로 가져 두 번째 페이지.",
+      "asr_ms": 1141.7,
+      "embedding_ms": 23.926,
+      "embedding_samples_ms": [
+        23.852,
+        23.926,
+        23.96
+      ],
+      "predicted": "NONE",
+      "nearest": "2",
+      "rejection": "low_margin",
+      "margin": 0.02061,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.029848,
+      "direction_predicted": "NONE",
+      "direction_nearest": "PREVIOUS",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "2",
+          "example": "두 페이지",
+          "similarity": 0.879652
+        },
+        {
+          "label": "22",
+          "example": "스물두 페이지로 이동해",
+          "similarity": 0.859041
+        },
+        {
+          "label": "PREVIOUS",
+          "example": "이전 페이지",
+          "similarity": 0.849804
+        }
+      ]
+    },
+    {
+      "id": "new-05",
+      "spoken": "십이 페이지로 이동해 줘",
+      "expected": "12",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "12 페이 지로 이동 해 줘.",
+      "asr_ms": 786.7,
+      "embedding_ms": 25.825,
+      "embedding_samples_ms": [
+        25.916,
+        25.806,
+        25.825
+      ],
+      "predicted": "NONE",
+      "nearest": "11",
+      "rejection": "low_margin",
+      "margin": 0.004227,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.061967,
+      "direction_predicted": "NONE",
+      "direction_nearest": "PREVIOUS",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "11",
+          "example": "11장으로 가 줘",
+          "similarity": 0.923352
+        },
+        {
+          "label": "12",
+          "example": "12번 화면을 띄워 주세요",
+          "similarity": 0.919125
+        },
+        {
+          "label": "8",
+          "example": "8장으로 가 줘",
+          "similarity": 0.902341
+        }
+      ]
+    },
+    {
+      "id": "new-06",
+      "spoken": "이십이 쪽으로 갈게요",
+      "expected": "22",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "22 쪽 으로 갈게요.",
+      "asr_ms": 673.5,
+      "embedding_ms": 24.03,
+      "embedding_samples_ms": [
+        23.903,
+        24.03,
+        29.453
+      ],
+      "predicted": "NONE",
+      "nearest": "22",
+      "rejection": "low_margin",
+      "margin": 0.002672,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.070035,
+      "direction_predicted": "NONE",
+      "direction_nearest": "PREVIOUS",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "22",
+          "example": "22장으로 가 줘",
+          "similarity": 0.948325
+        },
+        {
+          "label": "24",
+          "example": "24장으로 가 줘",
+          "similarity": 0.945653
+        },
+        {
+          "label": "21",
+          "example": "21장으로 가 줘",
+          "similarity": 0.943931
+        }
+      ]
+    },
+    {
+      "id": "new-07",
+      "spoken": "육 쪽 열어 줘",
+      "expected": "6",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "6쪽 열어 줘.",
+      "asr_ms": 684.2,
+      "embedding_ms": 21.661,
+      "embedding_samples_ms": [
+        23.341,
+        21.562,
+        21.661
+      ],
+      "predicted": "NONE",
+      "nearest": "26",
+      "rejection": "low_margin",
+      "margin": 0.003248,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.01227,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "26",
+          "example": "스물여섯쪽을 열어 줘",
+          "similarity": 0.989083
+        },
+        {
+          "label": "5",
+          "example": "다섯쪽을 열어 줘",
+          "similarity": 0.985836
+        },
+        {
+          "label": "18",
+          "example": "열여덟쪽을 열어 줘",
+          "similarity": 0.983344
+        }
+      ]
+    },
+    {
+      "id": "new-08",
+      "spoken": "열여섯 번째 슬라이드로 가 줘",
+      "expected": "16",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "여려섯 번째 슬라이드로 가 죠.",
+      "asr_ms": 928.6,
+      "embedding_ms": 25.747,
+      "embedding_samples_ms": [
+        25.747,
+        25.806,
+        25.69
+      ],
+      "predicted": "NONE",
+      "nearest": "5",
+      "rejection": "low_margin",
+      "margin": 0.004865,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.063605,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "5",
+          "example": "슬라이드 다섯 번으로 넘어가자",
+          "similarity": 0.955399
+        },
+        {
+          "label": "6",
+          "example": "슬라이드 6 번으로 넘어가자",
+          "similarity": 0.950533
+        },
+        {
+          "label": "26",
+          "example": "슬라이드 스물여섯 번으로 넘어가자",
+          "similarity": 0.93554
+        }
+      ]
+    },
+    {
+      "id": "new-09",
+      "spoken": "이십육 쪽을 띄워 주세요",
+      "expected": "26",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "26 쪽 을떼워 주세요.",
+      "asr_ms": 871.7,
+      "embedding_ms": 23.974,
+      "embedding_samples_ms": [
+        24.441,
+        23.909,
+        23.974
+      ],
+      "predicted": "NONE",
+      "nearest": "26",
+      "rejection": "low_margin",
+      "margin": 0.006999,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.042834,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "26",
+          "example": "26 페이지 보여 줘",
+          "similarity": 0.917631
+        },
+        {
+          "label": "28",
+          "example": "28 페이지 보여 줘",
+          "similarity": 0.910632
+        },
+        {
+          "label": "27",
+          "example": "27 페이지 보여 줘",
+          "similarity": 0.905271
+        }
+      ]
+    },
+    {
+      "id": "new-10",
+      "spoken": "열한 번째 페이지로 가자",
+      "expected": "11",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "11 번째 페이 지로 가자.",
+      "asr_ms": 774.7,
+      "embedding_ms": 24.003,
+      "embedding_samples_ms": [
+        23.979,
+        24.134,
+        24.003
+      ],
+      "predicted": "NONE",
+      "nearest": "11",
+      "rejection": "low_margin",
+      "margin": 0.014265,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.054653,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "11",
+          "example": "11장으로 가 줘",
+          "similarity": 0.898261
+        },
+        {
+          "label": "10",
+          "example": "10장으로 가 줘",
+          "similarity": 0.883996
+        },
+        {
+          "label": "9",
+          "example": "9장으로 가 줘",
+          "similarity": 0.881893
+        }
+      ]
+    },
+    {
+      "id": "new-11",
+      "spoken": "이십일 쪽으로",
+      "expected": "21",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "21 쪽 으로.",
+      "asr_ms": 659.9,
+      "embedding_ms": 21.229,
+      "embedding_samples_ms": [
+        21.18,
+        21.229,
+        21.238
+      ],
+      "predicted": "NONE",
+      "nearest": "21",
+      "rejection": "low_margin",
+      "margin": 0.01837,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.173536,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "21",
+          "example": "21쪽",
+          "similarity": 0.939957
+        },
+        {
+          "label": "25",
+          "example": "25쪽",
+          "similarity": 0.921587
+        },
+        {
+          "label": "24",
+          "example": "24쪽",
+          "similarity": 0.907385
+        }
+      ]
+    },
+    {
+      "id": "new-12",
+      "spoken": "삼십 쪽 보여 줄래요",
+      "expected": "30",
+      "intent_expected": "GOTO",
+      "split": "new",
+      "text": "30 쪽 보여 줄래요.",
+      "asr_ms": 723.1,
+      "embedding_ms": 23.09,
+      "embedding_samples_ms": [
+        23.103,
+        23.09,
+        22.996
+      ],
+      "predicted": "NONE",
+      "nearest": "30",
+      "rejection": "low_margin",
+      "margin": 0.003066,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.009176,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "30",
+          "example": "삼십쪽을 열어 줘",
+          "similarity": 0.962614
+        },
+        {
+          "label": "18",
+          "example": "열여덟번 화면을 띄워 주세요",
+          "similarity": 0.959548
+        },
+        {
+          "label": "5",
+          "example": "오 페이지 보여 줘",
+          "similarity": 0.959548
+        }
+      ]
+    },
+    {
+      "id": "new-13",
+      "spoken": "다음으로 한 장 넘겨 줘",
+      "expected": "NEXT",
+      "intent_expected": "NEXT",
+      "split": "new",
+      "text": "다음 으로 한 장 넘겨줘.",
+      "asr_ms": 734.7,
+      "embedding_ms": 23.936,
+      "embedding_samples_ms": [
+        23.988,
+        23.936,
+        23.911
+      ],
+      "predicted": "NONE",
+      "nearest": "22",
+      "rejection": "low_margin",
+      "margin": 0.001128,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.004665,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "22",
+          "example": "이십이장으로 가 줘",
+          "similarity": 0.975471
+        },
+        {
+          "label": "21",
+          "example": "이십일장으로 가 줘",
+          "similarity": 0.974343
+        },
+        {
+          "label": "1",
+          "example": "한장으로 가 줘",
+          "similarity": 0.974102
+        }
+      ]
+    },
+    {
+      "id": "new-14",
+      "spoken": "직전 슬라이드로 돌아가자",
+      "expected": "PREVIOUS",
+      "intent_expected": "PREVIOUS",
+      "split": "new",
+      "text": "직전 슬라이드로 돌아가 가자.",
+      "asr_ms": 839.4,
+      "embedding_ms": 23.976,
+      "embedding_samples_ms": [
+        23.976,
+        25.095,
+        23.515
+      ],
+      "predicted": "NONE",
+      "nearest": "1",
+      "rejection": "low_margin",
+      "margin": 0.001174,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.018306,
+      "direction_predicted": "NONE",
+      "direction_nearest": "PREVIOUS",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "1",
+          "example": "슬라이드 일 번으로 넘어가자",
+          "similarity": 0.952967
+        },
+        {
+          "label": "6",
+          "example": "슬라이드 육 번으로 넘어가자",
+          "similarity": 0.951792
+        },
+        {
+          "label": "5",
+          "example": "슬라이드 오 번으로 넘어가자",
+          "similarity": 0.951579
+        }
+      ]
+    },
+    {
+      "id": "new-15",
+      "spoken": "이제 다음 페이지 볼게요",
+      "expected": "NEXT",
+      "intent_expected": "NEXT",
+      "split": "new",
+      "text": "이제 다음 페이지 볼게요.",
+      "asr_ms": 884.0,
+      "embedding_ms": 21.587,
+      "embedding_samples_ms": [
+        21.649,
+        21.587,
+        21.505
+      ],
+      "predicted": "NONE",
+      "nearest": "12",
+      "rejection": "low_margin",
+      "margin": 0.001498,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.001498,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "12",
+          "example": "십이 페이지 보여 줘",
+          "similarity": 0.960194
+        },
+        {
+          "label": "NONE",
+          "example": "이 페이지의 내용을 설명하겠습니다",
+          "similarity": 0.958696
+        },
+        {
+          "label": "1",
+          "example": "한 페이지 보여 줘",
+          "similarity": 0.956598
+        }
+      ]
+    },
+    {
+      "id": "new-16",
+      "spoken": "한 장만 뒤로 보내 주세요",
+      "expected": "PREVIOUS",
+      "intent_expected": "PREVIOUS",
+      "split": "new",
+      "text": "한 장만 뒤 로 보내 주세요.",
+      "asr_ms": 819.4,
+      "embedding_ms": 22.688,
+      "embedding_samples_ms": [
+        22.688,
+        22.591,
+        22.783
+      ],
+      "predicted": "NONE",
+      "nearest": "21",
+      "rejection": "low_margin",
+      "margin": 0.00037,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.003261,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "21",
+          "example": "이십일장으로 가 줘",
+          "similarity": 0.972718
+        },
+        {
+          "label": "12",
+          "example": "십이장으로 가 줘",
+          "similarity": 0.972349
+        },
+        {
+          "label": "23",
+          "example": "이십삼장으로 가 줘",
+          "similarity": 0.972275
+        }
+      ]
+    },
+    {
+      "id": "new-17",
+      "spoken": "열두 쪽으로 가지 마",
+      "expected": "NONE",
+      "intent_expected": "NONE",
+      "split": "new",
+      "text": "열2 쪽 으로 가지 지마.",
+      "asr_ms": 763.0,
+      "embedding_ms": 25.439,
+      "embedding_samples_ms": [
+        25.439,
+        25.355,
+        25.439
+      ],
+      "predicted": "NONE",
+      "nearest": "22",
+      "rejection": "low_margin",
+      "margin": 0.010578,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.031639,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "22",
+          "example": "스물두번",
+          "similarity": 0.733747
+        },
+        {
+          "label": "2",
+          "example": "2쪽",
+          "similarity": 0.723169
+        },
+        {
+          "label": "20",
+          "example": "이십쪽",
+          "similarity": 0.713727
+        }
+      ]
+    },
+    {
+      "id": "new-18",
+      "spoken": "두 쪽하고 열두 쪽 중 어디였지",
+      "expected": "NONE",
+      "intent_expected": "NONE",
+      "split": "new",
+      "text": "두 쪽 하고 12족 중 어디 였지?",
+      "asr_ms": 972.0,
+      "embedding_ms": 26.961,
+      "embedding_samples_ms": [
+        26.961,
+        27.07,
+        26.941
+      ],
+      "predicted": "NONE",
+      "nearest": "13",
+      "rejection": "low_margin",
+      "margin": 0.000879,
+      "intent_predicted": "NONE",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.017488,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "13",
+          "example": "십삼장으로 가 줘",
+          "similarity": 0.937511
+        },
+        {
+          "label": "11",
+          "example": "11장으로 가 줘",
+          "similarity": 0.936632
+        },
+        {
+          "label": "19",
+          "example": "십구장으로 가 줘",
+          "similarity": 0.936516
+        }
+      ]
+    },
+    {
+      "id": "new-19",
+      "spoken": "다음 장은 조금 있다가 볼 거예요",
+      "expected": "NONE",
+      "intent_expected": "NONE",
+      "split": "new",
+      "text": "다음 장은 조금 있 다가 볼 거예요.",
+      "asr_ms": 961.6,
+      "embedding_ms": 26.998,
+      "embedding_samples_ms": [
+        27.087,
+        26.998,
+        26.916
+      ],
+      "predicted": "NONE",
+      "nearest": "PREVIOUS",
+      "rejection": "low_margin",
+      "margin": 0.000871,
+      "intent_predicted": "NONE",
+      "intent_nearest": "PREVIOUS",
+      "intent_margin": 0.000871,
+      "direction_predicted": "NONE",
+      "direction_nearest": "PREVIOUS",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "PREVIOUS",
+          "example": "바로 전 장으로 가자",
+          "similarity": 0.977529
+        },
+        {
+          "label": "NEXT",
+          "example": "다음 장 보여 줘",
+          "similarity": 0.976658
+        },
+        {
+          "label": "20",
+          "example": "이십장으로 가 줘",
+          "similarity": 0.974282
+        }
+      ]
+    },
+    {
+      "id": "new-20",
+      "spoken": "삼십일 페이지 보여 줘",
+      "expected": "NONE",
+      "intent_expected": "NONE",
+      "split": "new",
+      "text": "31 페이지 보여 줘.",
+      "asr_ms": 769.4,
+      "embedding_ms": 22.839,
+      "embedding_samples_ms": [
+        21.474,
+        22.892,
+        22.839
+      ],
+      "predicted": "NONE",
+      "nearest": "29",
+      "rejection": "low_margin",
+      "margin": 0.017727,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.044947,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "29",
+          "example": "29 페이지 보여 줘",
+          "similarity": 0.971089
+        },
+        {
+          "label": "27",
+          "example": "27 페이지 보여 줘",
+          "similarity": 0.953362
+        },
+        {
+          "label": "28",
+          "example": "28 페이지 보여 줘",
+          "similarity": 0.952469
+        }
+      ]
+    },
+    {
+      "id": "new-21",
+      "spoken": "십육 쪽에 그래프가 있어요",
+      "expected": "NONE",
+      "intent_expected": "NONE",
+      "split": "new",
+      "text": "16 쪽 에 그래프 가 있 어요.",
+      "asr_ms": 919.2,
+      "embedding_ms": 31.811,
+      "embedding_samples_ms": [
+        31.98,
+        31.811,
+        31.565
+      ],
+      "predicted": "16",
+      "nearest": "16",
+      "rejection": null,
+      "margin": 0.035708,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.073188,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "16",
+          "example": "16 페이지 보여 줘",
+          "similarity": 0.870952
+        },
+        {
+          "label": "15",
+          "example": "15 페이지 보여 줘",
+          "similarity": 0.835244
+        },
+        {
+          "label": "17",
+          "example": "17 페이지 보여 줘",
+          "similarity": 0.822316
+        }
+      ]
+    },
+    {
+      "id": "new-22",
+      "spoken": "화면 그대로 잠깐 기다려 줘",
+      "expected": "NONE",
+      "intent_expected": "NONE",
+      "split": "new",
+      "text": "화면 그대로 잠깐 기다려 줘.",
+      "asr_ms": 1014.9,
+      "embedding_ms": 23.504,
+      "embedding_samples_ms": [
+        25.293,
+        23.504,
+        22.94
+      ],
+      "predicted": "NONE",
+      "nearest": "NONE",
+      "rejection": null,
+      "margin": 0.008504,
+      "intent_predicted": "NONE",
+      "intent_nearest": "NONE",
+      "intent_margin": 0.008504,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NONE",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "NONE",
+          "example": "여기서 잠깐 기다려 주세요",
+          "similarity": 0.982897
+        },
+        {
+          "label": "7",
+          "example": "칠번 화면을 띄워 주세요",
+          "similarity": 0.974394
+        },
+        {
+          "label": "1",
+          "example": "일번 화면을 띄워 주세요",
+          "similarity": 0.973729
+        }
+      ]
+    },
+    {
+      "id": "new-23",
+      "spoken": "앞으로 두 장 넘겨 줘",
+      "expected": "NONE",
+      "intent_expected": "NONE",
+      "split": "new",
+      "text": "앞 으로 두 장 넘겨져.",
+      "asr_ms": 744.4,
+      "embedding_ms": 23.969,
+      "embedding_samples_ms": [
+        23.969,
+        23.947,
+        24.001
+      ],
+      "predicted": "2",
+      "nearest": "2",
+      "rejection": null,
+      "margin": 0.098139,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.142214,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "2",
+          "example": "2쪽",
+          "similarity": 0.823654
+        },
+        {
+          "label": "22",
+          "example": "스물두번",
+          "similarity": 0.725515
+        },
+        {
+          "label": "NEXT",
+          "example": "뒤로 한 장 넘기자",
+          "similarity": 0.68144
+        }
+      ]
+    },
+    {
+      "id": "new-24",
+      "spoken": "열한 쪽 아니면 스물한 쪽이었던 것 같아",
+      "expected": "NONE",
+      "intent_expected": "NONE",
+      "split": "new",
+      "text": "11 쪽 아니면 스 한 쪽 이 었 던 것 같.",
+      "asr_ms": 1147.7,
+      "embedding_ms": 31.857,
+      "embedding_samples_ms": [
+        32.096,
+        31.857,
+        31.844
+      ],
+      "predicted": "NONE",
+      "nearest": "25",
+      "rejection": "low_margin",
+      "margin": 0.00019,
+      "intent_predicted": "GOTO",
+      "intent_nearest": "GOTO",
+      "intent_margin": 0.055994,
+      "direction_predicted": "NONE",
+      "direction_nearest": "NEXT",
+      "exact_anchor_match": false,
+      "best_examples": [
+        {
+          "label": "25",
+          "example": "이십오쪽",
+          "similarity": 0.898221
+        },
+        {
+          "label": "12",
+          "example": "십이쪽",
+          "similarity": 0.898031
+        },
+        {
+          "label": "28",
+          "example": "이십팔번",
+          "similarity": 0.892358
+        }
+      ]
+    }
+  ],
+  "asr_timing_note": "Per-clip ASR measured on an independent solo replay with identical transcripts. Sums do not include recording or PDF rendering."
+}

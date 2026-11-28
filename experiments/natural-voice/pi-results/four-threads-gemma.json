@@ -1,0 +1,146 @@
+[
+  {
+    "id": "final-01",
+    "action": "NEXT",
+    "page": null,
+    "pdf_page": 16,
+    "ms": 1570,
+    "correct": true
+  },
+  {
+    "id": "final-02",
+    "action": "NEXT",
+    "page": null,
+    "pdf_page": 16,
+    "ms": 1403,
+    "correct": true
+  },
+  {
+    "id": "final-03",
+    "action": "NEXT",
+    "page": null,
+    "pdf_page": 16,
+    "ms": 1123,
+    "correct": true
+  },
+  {
+    "id": "final-04",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1314,
+    "correct": false
+  },
+  {
+    "id": "final-05",
+    "action": "PREVIOUS",
+    "page": null,
+    "pdf_page": 14,
+    "ms": 1195,
+    "correct": true
+  },
+  {
+    "id": "final-06",
+    "action": "PREVIOUS",
+    "page": null,
+    "pdf_page": 14,
+    "ms": 1184,
+    "correct": true
+  },
+  {
+    "id": "final-07",
+    "action": "GOTO",
+    "page": 4,
+    "pdf_page": 4,
+    "ms": 1256,
+    "correct": true
+  },
+  {
+    "id": "final-08",
+    "action": "GOTO",
+    "page": 19,
+    "pdf_page": 19,
+    "ms": 1398,
+    "correct": true
+  },
+  {
+    "id": "final-09",
+    "action": "GOTO",
+    "page": 23,
+    "pdf_page": 23,
+    "ms": 1298,
+    "correct": true
+  },
+  {
+    "id": "final-10",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1267,
+    "correct": true
+  },
+  {
+    "id": "final-11",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1602,
+    "correct": true
+  },
+  {
+    "id": "final-12",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1273,
+    "correct": true
+  },
+  {
+    "id": "final-13",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1699,
+    "correct": true
+  },
+  {
+    "id": "final-14",
+    "action": "PREVIOUS",
+    "page": null,
+    "pdf_page": 14,
+    "ms": 1315,
+    "correct": false
+  },
+  {
+    "id": "final-15",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1173,
+    "correct": true
+  },
+  {
+    "id": "final-16",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1343,
+    "correct": true
+  },
+  {
+    "id": "final-17",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1398,
+    "correct": true
+  },
+  {
+    "id": "final-18",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1159,
+    "correct": true
+  }
+]

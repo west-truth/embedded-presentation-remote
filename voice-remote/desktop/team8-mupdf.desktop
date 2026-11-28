@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MuPDF
+Comment=PDF 파일 선택
+Exec=/usr/bin/mupdf-gl %f
+Icon=application-pdf
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;

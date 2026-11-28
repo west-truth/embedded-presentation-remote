@@ -1,0 +1,8 @@
+[
+  {"id":"ui-first","input_text":"첫 슬라이드로 가 줘","expected":{"action":"FIRST"}},
+  {"id":"ui-last","input_text":"마지막 페이지 보여줘","expected":{"action":"LAST"}},
+  {"id":"ui-fullscreen","input_text":"전체화면으로 바꿔 줘","expected":{"action":"FULLSCREEN"}},
+  {"id":"ui-zoom-in","input_text":"화면 좀 확대해 줘","expected":{"action":"ZOOM_IN"}},
+  {"id":"ui-zoom-out","input_text":"화면 조금 축소해 줘","expected":{"action":"ZOOM_OUT"}},
+  {"id":"ui-content-unsupported","input_text":"인식 실험 결과 있는 쪽 보여 줘","expected":{"action":"NONE"}}
+]

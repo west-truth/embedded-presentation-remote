@@ -1,0 +1,74 @@
+{
+  "host": "DESKTOP-R2L579U",
+  "metric": "client request construction through complete response validation; excludes audio capture, local STT, GPIO and PDF execution",
+  "ordering": "seeded shuffled cases, alternating model order, serial HTTP, persistent client, no retries; warmups excluded",
+  "flash_model": "gemini-3.5-flash-lite",
+  "results": {
+    "decisions": {
+      "trials": 12,
+      "unique_audio": 12,
+      "exact": 4,
+      "errors": 4,
+      "false_activation": 1,
+      "p50_ms": 889.6600000000001,
+      "p95_ms": 1130.0,
+      "categories": {
+        "context": {
+          "n": 2,
+          "exact": 0
+        },
+        "page": {
+          "n": 7,
+          "exact": 4
+        },
+        "timer": {
+          "n": 3,
+          "exact": 0
+        }
+      },
+      "failed_ids": [
+        "context-01",
+        "context-03",
+        "page-new-07",
+        "page-new-15",
+        "page-new-23",
+        "timer-01",
+        "timer-07",
+        "timer-18"
+      ]
+    },
+    "flash": {
+      "trials": 17,
+      "unique_audio": 17,
+      "exact": 9,
+      "errors": 4,
+      "false_activation": 2,
+      "p50_ms": 1715.61,
+      "p95_ms": 2733.39,
+      "categories": {
+        "context": {
+          "n": 2,
+          "exact": 0
+        },
+        "page": {
+          "n": 10,
+          "exact": 7
+        },
+        "timer": {
+          "n": 5,
+          "exact": 2
+        }
+      },
+      "failed_ids": [
+        "context-01",
+        "context-03",
+        "page-ko-wav-07",
+        "page-ko-wav-08",
+        "page-new-23",
+        "timer-05",
+        "timer-11",
+        "timer-18"
+      ]
+    }
+  }
+}

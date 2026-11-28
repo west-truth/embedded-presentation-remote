@@ -1,0 +1,214 @@
+1/110 decisions page-ko-wav-01 exact=True ms=1394.24 error=None
+2/110 flash page-ko-wav-01 exact=True ms=1528.52 error=None
+3/110 decisions timer-01 exact=False ms=950.48 error=None
+4/110 flash timer-01 exact=True ms=1394.58 error=None
+5/110 flash timer-07 exact=True ms=1546.5 error=None
+6/110 decisions timer-07 exact=False ms=874.13 error=None
+7/110 decisions page-new-04 exact=True ms=978.84 error=None
+8/110 flash page-new-04 exact=True ms=1388.29 error=None
+9/110 flash page-ko-wav-01 exact=True ms=1555.25 error=None
+10/110 decisions page-ko-wav-01 exact=True ms=1168.26 error=None
+11/110 decisions timer-18 exact=False ms=1328.25 error=ValueError: invalid duration
+12/110 flash timer-18 exact=False ms=2229.85 error=None
+13/110 flash page-new-23 exact=False ms=1492.94 error=None
+14/110 decisions page-new-23 exact=False ms=865.31 error=None
+15/110 decisions page-new-19 exact=True ms=1220.26 error=None
+16/110 flash page-new-19 exact=True ms=1402.03 error=None
+17/110 flash context-01 exact=False ms=1516.88 error=None
+18/110 decisions context-01 exact=False ms=869.53 error=None
+19/110 decisions page-new-05 exact=True ms=1033.36 error=None
+20/110 flash page-new-05 exact=True ms=1449.24 error=None
+21/110 flash page-new-15 exact=True ms=1646.21 error=None
+22/110 decisions page-new-15 exact=True ms=927.39 error=None
+23/110 decisions page-new-07 exact=False ms=820.66 error=ValueError: invalid page
+24/110 flash page-new-07 exact=True ms=1426.11 error=None
+25/110 flash context-03 exact=True ms=1355.97 error=None
+26/110 decisions context-03 exact=True ms=759.78 error=None
+27/110 decisions timer-05 exact=True ms=6533.45 error=None
+28/110 flash timer-05 exact=True ms=1602.27 error=None
+29/110 flash page-ko-wav-05 exact=True ms=1413.9 error=None
+30/110 decisions page-ko-wav-05 exact=True ms=770.38 error=None
+31/110 decisions page-ko-wav-07 exact=True ms=1181.05 error=None
+32/110 flash page-ko-wav-07 exact=False ms=1552.99 error=None
+33/110 flash timer-11 exact=True ms=2039.51 error=None
+34/110 decisions timer-11 exact=True ms=948.77 error=None
+35/110 decisions page-ko-wav-08 exact=False ms=1245.55 error=None
+36/110 flash page-ko-wav-08 exact=True ms=1550.18 error=None
+37/110 flash page-new-17 exact=False ms=2031.52 error=None
+38/110 decisions page-new-17 exact=False ms=1068.12 error=None
+39/110 decisions timer-14 exact=True ms=1078.97 error=None
+40/110 flash timer-14 exact=True ms=1983.93 error=None
+41/110 flash timer-04 exact=False ms=1959.71 error=HTTP 503
+42/110 decisions timer-04 exact=False ms=961.87 error=ValueError: invalid duration
+43/110 decisions timer-02 exact=False ms=1194.7 error=None
+44/110 flash timer-02 exact=True ms=1784.76 error=None
+45/110 flash timer-13 exact=False ms=1896.52 error=None
+46/110 decisions timer-13 exact=False ms=1166.75 error=None
+47/110 decisions page-new-01 exact=False ms=4148.91 error=None
+48/110 flash page-new-01 exact=True ms=1849.51 error=None
+49/110 flash timer-12 exact=True ms=1883.92 error=None
+50/110 decisions timer-12 exact=True ms=1051.82 error=None
+51/110 decisions page-new-14 exact=False ms=1525.94 error=None
+52/110 flash page-new-14 exact=True ms=1466.1 error=None
+53/110 flash page-new-13 exact=True ms=2032.85 error=None
+54/110 decisions page-new-13 exact=True ms=1235.6 error=None
+55/110 decisions page-new-16 exact=True ms=1819.61 error=None
+56/110 flash page-new-16 exact=True ms=1893.7 error=None
+57/110 flash timer-15 exact=False ms=1961.62 error=None
+58/110 decisions timer-15 exact=False ms=1410.06 error=None
+59/110 decisions context-02 exact=True ms=1048.09 error=None
+60/110 flash context-02 exact=True ms=1738.53 error=None
+61/110 flash timer-09 exact=True ms=1680.88 error=None
+62/110 decisions timer-09 exact=True ms=871.49 error=None
+63/110 decisions page-new-20 exact=False ms=1360.18 error=None
+64/110 flash page-new-20 exact=False ms=1598.4 error=HTTP 503
+65/110 flash page-new-21 exact=False ms=1993.21 error=None
+66/110 decisions page-new-21 exact=False ms=1156.02 error=None
+67/110 decisions page-ko-wav-04 exact=False ms=1041.92 error=None
+68/110 flash page-ko-wav-04 exact=True ms=1628.4 error=None
+69/110 flash page-ko-wav-02 exact=True ms=1403.94 error=None
+70/110 decisions page-ko-wav-02 exact=False ms=949.42 error=None
+71/110 decisions timer-17 exact=False ms=2178.72 error=ValueError: invalid duration
+72/110 flash timer-17 exact=False ms=1611.4 error=ValueError: invalid duration
+73/110 flash page-new-24 exact=True ms=1782.43 error=None
+74/110 decisions page-new-24 exact=False ms=1137.03 error=None
+75/110 decisions timer-08 exact=False ms=1279.34 error=None
+76/110 flash timer-08 exact=True ms=1897.16 error=None
+77/110 flash page-new-06 exact=True ms=1779.59 error=None
+78/110 decisions page-new-06 exact=True ms=1018.16 error=None
+79/110 decisions timer-10 exact=True ms=1859.01 error=None
+80/110 flash timer-10 exact=True ms=1746.93 error=None
+81/110 flash context-04 exact=False ms=1988.05 error=None
+82/110 decisions context-04 exact=False ms=914.83 error=None
+83/110 decisions page-new-22 exact=True ms=1154.78 error=None
+84/110 flash page-new-22 exact=True ms=1981.35 error=None
+85/110 flash timer-16 exact=True ms=1639.39 error=None
+86/110 decisions timer-16 exact=False ms=1128.26 error=None
+87/110 decisions page-ko-wav-06 exact=True ms=1299.44 error=None
+88/110 flash page-ko-wav-06 exact=True ms=2220.52 error=None
+89/110 flash page-new-10 exact=True ms=1675.66 error=None
+90/110 decisions page-new-10 exact=False ms=1291.36 error=None
+91/110 decisions page-new-08 exact=False ms=1035.87 error=None
+92/110 flash page-new-08 exact=True ms=1825.69 error=None
+93/110 flash page-new-18 exact=True ms=2061.95 error=None
+94/110 decisions page-new-18 exact=False ms=1730.15 error=None
+95/110 decisions page-new-11 exact=False ms=1103.68 error=None
+96/110 flash page-new-11 exact=True ms=1649.5 error=None
+97/110 flash page-new-03 exact=True ms=1709.33 error=None
+98/110 decisions page-new-03 exact=True ms=1020.92 error=None
+99/110 decisions page-new-02 exact=True ms=1065.05 error=None
+100/110 flash page-new-02 exact=True ms=1698.7 error=None
+101/110 flash timer-03 exact=True ms=2085.25 error=None
+102/110 decisions timer-03 exact=False ms=946.47 error=None
+103/110 decisions page-new-12 exact=True ms=1174.34 error=None
+104/110 flash page-new-12 exact=True ms=1705.52 error=None
+105/110 flash page-new-09 exact=True ms=1730.89 error=None
+106/110 decisions page-new-09 exact=False ms=1046.34 error=None
+107/110 decisions timer-06 exact=False ms=1253.38 error=None
+108/110 flash timer-06 exact=True ms=2403.8 error=None
+109/110 flash page-ko-wav-03 exact=True ms=2149.38 error=None
+110/110 decisions page-ko-wav-03 exact=False ms=954.81 error=None
+{
+  "host": "unknown",
+  "metric": "client request construction through complete response validation; excludes audio capture, local STT, GPIO and PDF execution",
+  "ordering": "seeded shuffled cases, alternating model order, serial HTTP, persistent client, no retries; warmups excluded",
+  "min_interval_per_model_seconds": 7.5,
+  "planned_scored_trials": 108,
+  "completed_scored_trials": 108,
+  "flash_model": "gemini-3.5-flash-lite",
+  "results": {
+    "decisions": {
+      "trials": 54,
+      "unique_audio": 54,
+      "exact": 23,
+      "errors": 4,
+      "false_activation": 10,
+      "p50_ms": 1091.325,
+      "p95_ms": 1859.01,
+      "categories": {
+        "context": {
+          "n": 4,
+          "exact": 2
+        },
+        "page": {
+          "n": 32,
+          "exact": 15
+        },
+        "timer": {
+          "n": 18,
+          "exact": 6
+        }
+      },
+      "failed_ids": [
+        "context-01",
+        "context-04",
+        "page-ko-wav-02",
+        "page-ko-wav-03",
+        "page-ko-wav-04",
+        "page-ko-wav-08",
+        "page-new-01",
+        "page-new-07",
+        "page-new-08",
+        "page-new-09",
+        "page-new-10",
+        "page-new-11",
+        "page-new-14",
+        "page-new-17",
+        "page-new-18",
+        "page-new-20",
+        "page-new-21",
+        "page-new-23",
+        "page-new-24",
+        "timer-01",
+        "timer-02",
+        "timer-03",
+        "timer-04",
+        "timer-06",
+        "timer-07",
+        "timer-08",
+        "timer-13",
+        "timer-15",
+        "timer-16",
+        "timer-17",
+        "timer-18"
+      ]
+    },
+    "flash": {
+      "trials": 54,
+      "unique_audio": 54,
+      "exact": 42,
+      "errors": 3,
+      "false_activation": 7,
+      "p50_ms": 1730.89,
+      "p95_ms": 2220.52,
+      "categories": {
+        "context": {
+          "n": 4,
+          "exact": 2
+        },
+        "page": {
+          "n": 32,
+          "exact": 27
+        },
+        "timer": {
+          "n": 18,
+          "exact": 13
+        }
+      },
+      "failed_ids": [
+        "context-01",
+        "context-04",
+        "page-ko-wav-07",
+        "page-new-17",
+        "page-new-20",
+        "page-new-21",
+        "page-new-23",
+        "timer-04",
+        "timer-13",
+        "timer-15",
+        "timer-17",
+        "timer-18"
+      ]
+    }
+  }
+}

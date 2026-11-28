@@ -1,0 +1,258 @@
+{
+  "source": "Common 18 blind synthetic utterances on the Pi",
+  "sensevoice_tail_method": "Add configured 200 ms tail to prior complete-PCM processing-to-screen observation",
+  "vosk_tail_method": "Measure 40 ms paced PCM updates, including five actual quiet tail updates",
+  "models": {
+    "gemma": {
+      "vosk": {
+        "cases": 18,
+        "correct": 15,
+        "moves_correct": 7,
+        "moves_expected": 9,
+        "false_activations": 1,
+        "negative_cases": 9,
+        "wrong_executed_moves": 1,
+        "missed_moves": 1,
+        "errors": 0,
+        "tail_written_ms": {
+          "n": 18,
+          "min": 200.076,
+          "p50": 200.121,
+          "p95": 200.3,
+          "max": 200.3
+        },
+        "stt_residual_after_tail_ms": {
+          "n": 18,
+          "min": 50.933,
+          "p50": 148.855,
+          "p95": 254.98,
+          "max": 254.98
+        },
+        "wav_wrap_ms": {
+          "n": 18,
+          "min": 0.632,
+          "p50": 0.699,
+          "p95": 1.469,
+          "max": 1.469
+        },
+        "finish_call_ms": {
+          "n": 18,
+          "min": 49.787,
+          "p50": 147.316,
+          "p95": 253.845,
+          "max": 253.845
+        },
+        "release_to_stt_ms": {
+          "n": 18,
+          "min": 250.933,
+          "p50": 348.855,
+          "p95": 454.98,
+          "max": 454.98
+        },
+        "classification_ms": {
+          "n": 18,
+          "min": 299.292,
+          "p50": 329.027,
+          "p95": 407.585,
+          "max": 407.585
+        },
+        "release_to_decision_ms": {
+          "n": 18,
+          "min": 568.62,
+          "p50": 702.449,
+          "p95": 781.765,
+          "max": 781.765
+        },
+        "producer_schedule_max_lag_ms": {
+          "n": 18,
+          "min": 0.228,
+          "p50": 0.307,
+          "p95": 4.302,
+          "max": 4.302
+        },
+        "correct_release_to_visible_ms": {
+          "n": 7,
+          "min": 624.207,
+          "p50": 719.314,
+          "p95": 821.951,
+          "max": 821.951
+        }
+      },
+      "sensevoice": {
+        "correct": 16,
+        "correct_moves": 8,
+        "false_activations": 1,
+        "correct_move_pdf_ms_without_tail": {
+          "n": 8,
+          "min": 1123,
+          "p50": 1277.0,
+          "p95": 1570,
+          "max": 1570
+        },
+        "estimated_release_to_correct_pdf_ms": {
+          "n": 8,
+          "min": 1323,
+          "p50": 1477.0,
+          "p95": 1770,
+          "max": 1770
+        }
+      },
+      "matched_correct_moves": {
+        "ids": [
+          "final-01",
+          "final-02",
+          "final-03",
+          "final-05",
+          "final-06",
+          "final-08",
+          "final-09"
+        ],
+        "estimated_sensevoice_release_to_pdf_ms": {
+          "n": 7,
+          "min": 1323,
+          "p50": 1498,
+          "p95": 1770,
+          "max": 1770
+        },
+        "measured_vosk_release_to_pdf_ms": {
+          "n": 7,
+          "min": 624.21,
+          "p50": 719.31,
+          "p95": 821.95,
+          "max": 821.95
+        },
+        "estimated_reduction_ms": {
+          "n": 7,
+          "min": 605.07,
+          "p50": 676.05,
+          "p95": 978.79,
+          "max": 978.79
+        }
+      }
+    },
+    "kev": {
+      "vosk": {
+        "cases": 18,
+        "correct": 13,
+        "moves_correct": 5,
+        "moves_expected": 9,
+        "false_activations": 1,
+        "negative_cases": 9,
+        "wrong_executed_moves": 0,
+        "missed_moves": 4,
+        "errors": 0,
+        "tail_written_ms": {
+          "n": 18,
+          "min": 200.073,
+          "p50": 200.108,
+          "p95": 200.272,
+          "max": 200.272
+        },
+        "stt_residual_after_tail_ms": {
+          "n": 18,
+          "min": 63.86,
+          "p50": 135.457,
+          "p95": 213.023,
+          "max": 213.023
+        },
+        "wav_wrap_ms": {
+          "n": 18,
+          "min": 0.633,
+          "p50": 0.694,
+          "p95": 2.001,
+          "max": 2.001
+        },
+        "finish_call_ms": {
+          "n": 18,
+          "min": 62.82,
+          "p50": 134.474,
+          "p95": 212.153,
+          "max": 212.153
+        },
+        "release_to_stt_ms": {
+          "n": 18,
+          "min": 263.86,
+          "p50": 335.457,
+          "p95": 413.023,
+          "max": 413.023
+        },
+        "classification_ms": {
+          "n": 18,
+          "min": 111.186,
+          "p50": 128.917,
+          "p95": 155.396,
+          "max": 155.396
+        },
+        "release_to_decision_ms": {
+          "n": 18,
+          "min": 389.67,
+          "p50": 483.275,
+          "p95": 539.257,
+          "max": 539.257
+        },
+        "producer_schedule_max_lag_ms": {
+          "n": 18,
+          "min": 0.223,
+          "p50": 0.395,
+          "p95": 1.106,
+          "max": 1.106
+        },
+        "correct_release_to_visible_ms": {
+          "n": 5,
+          "min": 440.879,
+          "p50": 498.79,
+          "p95": 584.032,
+          "max": 584.032
+        }
+      },
+      "sensevoice": {
+        "correct": 13,
+        "correct_moves": 5,
+        "false_activations": 1,
+        "correct_move_pdf_ms_without_tail": {
+          "n": 5,
+          "min": 1000,
+          "p50": 1049,
+          "p95": 1375,
+          "max": 1375
+        },
+        "estimated_release_to_correct_pdf_ms": {
+          "n": 5,
+          "min": 1200,
+          "p50": 1249,
+          "p95": 1575,
+          "max": 1575
+        }
+      },
+      "matched_correct_moves": {
+        "ids": [
+          "final-01",
+          "final-03",
+          "final-06",
+          "final-09"
+        ],
+        "estimated_sensevoice_release_to_pdf_ms": {
+          "n": 4,
+          "min": 1200,
+          "p50": 1279.5,
+          "p95": 1575,
+          "max": 1575
+        },
+        "measured_vosk_release_to_pdf_ms": {
+          "n": 4,
+          "min": 464.97,
+          "p50": 499.79,
+          "p95": 584.03,
+          "max": 584.03
+        },
+        "estimated_reduction_ms": {
+          "n": 4,
+          "min": 699.2,
+          "p50": 738.09,
+          "p95": 1110.03,
+          "max": 1110.03
+        }
+      }
+    }
+  }
+}

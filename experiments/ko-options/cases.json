@@ -1,0 +1,226 @@
+[
+    {
+        "expected":  "NEXT",
+        "wav":  "wav/ko-wav-01.wav",
+        "id":  "ko-wav-01",
+        "text":  "이제 다음 슬라이드를 띄워 주세요.",
+        "split":  "previous"
+    },
+    {
+        "expected":  "NEXT",
+        "wav":  "wav/ko-wav-02.wav",
+        "id":  "ko-wav-02",
+        "text":  "다음 장을 한번 볼까요?",
+        "split":  "previous"
+    },
+    {
+        "expected":  "PREVIOUS",
+        "wav":  "wav/ko-wav-03.wav",
+        "id":  "ko-wav-03",
+        "text":  "방금 보던 슬라이드로 한 장만 돌아가 주세요.",
+        "split":  "previous"
+    },
+    {
+        "expected":  "PREVIOUS",
+        "wav":  "wav/ko-wav-04.wav",
+        "id":  "ko-wav-04",
+        "text":  "바로 앞 페이지를 다시 보여 주세요.",
+        "split":  "previous"
+    },
+    {
+        "expected":  "12",
+        "wav":  "wav/ko-wav-05.wav",
+        "id":  "ko-wav-05",
+        "text":  "열두 번째 슬라이드를 띄워 줄 수 있나요?",
+        "split":  "previous"
+    },
+    {
+        "expected":  "23",
+        "wav":  "wav/ko-wav-06.wav",
+        "id":  "ko-wav-06",
+        "text":  "이십삼 쪽으로 바로 넘어가 주세요.",
+        "split":  "previous"
+    },
+    {
+        "expected":  "NONE",
+        "wav":  "wav/ko-wav-07.wav",
+        "id":  "ko-wav-07",
+        "text":  "다음 장에서 예산을 설명하겠습니다.",
+        "split":  "previous"
+    },
+    {
+        "expected":  "NONE",
+        "wav":  "wav/ko-wav-08.wav",
+        "id":  "ko-wav-08",
+        "text":  "아직 십이 쪽으로 넘기지 마세요.",
+        "split":  "previous"
+    },
+    {
+        "expected":  "2",
+        "wav":  "wav/new-01.wav",
+        "id":  "new-01",
+        "text":  "두 번째 장으로 가 주세요",
+        "split":  "new"
+    },
+    {
+        "expected":  "12",
+        "wav":  "wav/new-02.wav",
+        "id":  "new-02",
+        "text":  "열두 쪽을 다시 띄워 주세요",
+        "split":  "new"
+    },
+    {
+        "expected":  "22",
+        "wav":  "wav/new-03.wav",
+        "id":  "new-03",
+        "text":  "스물두 번째 페이지 보여 줘",
+        "split":  "new"
+    },
+    {
+        "expected":  "2",
+        "wav":  "wav/new-04.wav",
+        "id":  "new-04",
+        "text":  "이 페이지로 가 줘, 두 번째 페이지",
+        "split":  "new"
+    },
+    {
+        "expected":  "12",
+        "wav":  "wav/new-05.wav",
+        "id":  "new-05",
+        "text":  "십이 페이지로 이동해 줘",
+        "split":  "new"
+    },
+    {
+        "expected":  "22",
+        "wav":  "wav/new-06.wav",
+        "id":  "new-06",
+        "text":  "이십이 쪽으로 갈게요",
+        "split":  "new"
+    },
+    {
+        "expected":  "6",
+        "wav":  "wav/new-07.wav",
+        "id":  "new-07",
+        "text":  "육 쪽 열어 줘",
+        "split":  "new"
+    },
+    {
+        "expected":  "16",
+        "wav":  "wav/new-08.wav",
+        "id":  "new-08",
+        "text":  "열여섯 번째 슬라이드로 가 줘",
+        "split":  "new"
+    },
+    {
+        "expected":  "26",
+        "wav":  "wav/new-09.wav",
+        "id":  "new-09",
+        "text":  "이십육 쪽을 띄워 주세요",
+        "split":  "new"
+    },
+    {
+        "expected":  "11",
+        "wav":  "wav/new-10.wav",
+        "id":  "new-10",
+        "text":  "열한 번째 페이지로 가자",
+        "split":  "new"
+    },
+    {
+        "expected":  "21",
+        "wav":  "wav/new-11.wav",
+        "id":  "new-11",
+        "text":  "이십일 쪽으로",
+        "split":  "new"
+    },
+    {
+        "expected":  "30",
+        "wav":  "wav/new-12.wav",
+        "id":  "new-12",
+        "text":  "삼십 쪽 보여 줄래요",
+        "split":  "new"
+    },
+    {
+        "expected":  "NEXT",
+        "wav":  "wav/new-13.wav",
+        "id":  "new-13",
+        "text":  "다음으로 한 장 넘겨 줘",
+        "split":  "new"
+    },
+    {
+        "expected":  "PREVIOUS",
+        "wav":  "wav/new-14.wav",
+        "id":  "new-14",
+        "text":  "직전 슬라이드로 돌아가자",
+        "split":  "new"
+    },
+    {
+        "expected":  "NEXT",
+        "wav":  "wav/new-15.wav",
+        "id":  "new-15",
+        "text":  "이제 다음 페이지 볼게요",
+        "split":  "new"
+    },
+    {
+        "expected":  "PREVIOUS",
+        "wav":  "wav/new-16.wav",
+        "id":  "new-16",
+        "text":  "한 장만 뒤로 보내 주세요",
+        "split":  "new"
+    },
+    {
+        "expected":  "NONE",
+        "wav":  "wav/new-17.wav",
+        "id":  "new-17",
+        "text":  "열두 쪽으로 가지 마",
+        "split":  "new"
+    },
+    {
+        "expected":  "NONE",
+        "wav":  "wav/new-18.wav",
+        "id":  "new-18",
+        "text":  "두 쪽하고 열두 쪽 중 어디였지",
+        "split":  "new"
+    },
+    {
+        "expected":  "NONE",
+        "wav":  "wav/new-19.wav",
+        "id":  "new-19",
+        "text":  "다음 장은 조금 있다가 볼 거예요",
+        "split":  "new"
+    },
+    {
+        "expected":  "NONE",
+        "wav":  "wav/new-20.wav",
+        "id":  "new-20",
+        "text":  "삼십일 페이지 보여 줘",
+        "split":  "new"
+    },
+    {
+        "expected":  "NONE",
+        "wav":  "wav/new-21.wav",
+        "id":  "new-21",
+        "text":  "십육 쪽에 그래프가 있어요",
+        "split":  "new"
+    },
+    {
+        "expected":  "NONE",
+        "wav":  "wav/new-22.wav",
+        "id":  "new-22",
+        "text":  "화면 그대로 잠깐 기다려 줘",
+        "split":  "new"
+    },
+    {
+        "expected":  "NONE",
+        "wav":  "wav/new-23.wav",
+        "id":  "new-23",
+        "text":  "앞으로 두 장 넘겨 줘",
+        "split":  "new"
+    },
+    {
+        "expected":  "NONE",
+        "wav":  "wav/new-24.wav",
+        "id":  "new-24",
+        "text":  "열한 쪽 아니면 스물한 쪽이었던 것 같아",
+        "split":  "new"
+    }
+]

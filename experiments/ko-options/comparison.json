@@ -1,0 +1,1648 @@
+{
+  "board": "Raspberry Pi 4B",
+  "summary": {
+    "sense": {
+      "exact": 28,
+      "missed": 0,
+      "wrong_move": 3,
+      "false_move": 1,
+      "median_ms": 802.2,
+      "p95_ms": 1099.2,
+      "fresh_correct": 21
+    },
+    "sense-labels": {
+      "exact": 29,
+      "missed": 0,
+      "wrong_move": 2,
+      "false_move": 1,
+      "median_ms": 802.2,
+      "p95_ms": 1099.2,
+      "fresh_correct": 21
+    },
+    "itn": {
+      "exact": 29,
+      "missed": 0,
+      "wrong_move": 2,
+      "false_move": 1,
+      "median_ms": 873.8,
+      "p95_ms": 1144.4,
+      "fresh_correct": 22
+    },
+    "itn-labels": {
+      "exact": 30,
+      "missed": 0,
+      "wrong_move": 1,
+      "false_move": 1,
+      "median_ms": 873.8,
+      "p95_ms": 1144.4,
+      "fresh_correct": 22
+    },
+    "bias0": {
+      "exact": 25,
+      "missed": 5,
+      "wrong_move": 1,
+      "false_move": 1,
+      "median_ms": 2752.2,
+      "p95_ms": 3561.8,
+      "fresh_correct": 19
+    },
+    "bias1": {
+      "exact": 25,
+      "missed": 5,
+      "wrong_move": 1,
+      "false_move": 1,
+      "median_ms": 2666.1,
+      "p95_ms": 3560.3,
+      "fresh_correct": 19
+    },
+    "bias2": {
+      "exact": 27,
+      "missed": 3,
+      "wrong_move": 1,
+      "false_move": 1,
+      "median_ms": 2660.4,
+      "p95_ms": 3438.1,
+      "fresh_correct": 21
+    }
+  },
+  "cases": {
+    "ko-wav-01": {
+      "spoken": "이제 다음 슬라이드를 띄워 주세요.",
+      "expected": "NEXT",
+      "split": "previous",
+      "results": {
+        "sense": {
+          "text": "이제 다음 슬라이드 를 띄워 주세요",
+          "ms": 812.1,
+          "action": "NEXT"
+        },
+        "sense-labels": {
+          "action": "NEXT"
+        },
+        "itn": {
+          "text": "이제 다음 슬라이드 를 띄워 주세요.",
+          "ms": 829.7,
+          "action": "NEXT"
+        },
+        "itn-labels": {
+          "action": "NEXT"
+        },
+        "bias0": {
+          "text": "이제 다음 슬라임 늘어주세요.",
+          "ms": 2802.01,
+          "action": "NEXT"
+        },
+        "bias1": {
+          "text": "이제 다음 슬라임 늘어주세요.",
+          "ms": 2724.83,
+          "action": "NEXT"
+        },
+        "bias2": {
+          "text": "이제 다음 슬라임 늘어주세요.",
+          "ms": 2839.21,
+          "action": "NEXT"
+        }
+      }
+    },
+    "ko-wav-02": {
+      "spoken": "다음 장을 한번 볼까요?",
+      "expected": "NEXT",
+      "split": "previous",
+      "results": {
+        "sense": {
+          "text": "다음 장을 한번 볼까요",
+          "ms": 699.3,
+          "action": "NEXT"
+        },
+        "sense-labels": {
+          "action": "NEXT"
+        },
+        "itn": {
+          "text": "다음 장을 한번 볼까요?",
+          "ms": 729.3,
+          "action": "NEXT"
+        },
+        "itn-labels": {
+          "action": "NEXT"
+        },
+        "bias0": {
+          "text": "다음 장을 한번 볼까요?",
+          "ms": 2206.72,
+          "action": "NEXT"
+        },
+        "bias1": {
+          "text": "다음 장을 한번 볼까요?",
+          "ms": 2548.86,
+          "action": "NEXT"
+        },
+        "bias2": {
+          "text": "다음 장을 한번 볼까요?",
+          "ms": 2415.71,
+          "action": "NEXT"
+        }
+      }
+    },
+    "ko-wav-03": {
+      "spoken": "방금 보던 슬라이드로 한 장만 돌아가 주세요.",
+      "expected": "PREVIOUS",
+      "split": "previous",
+      "results": {
+        "sense": {
+          "text": "방금 보던 슬라이드로 한 장만 돌아가 주세요",
+          "ms": 1079.4,
+          "action": "PREVIOUS"
+        },
+        "sense-labels": {
+          "action": "PREVIOUS"
+        },
+        "itn": {
+          "text": "방금 보던 슬라이 드로 한 장만 돌아가 주세요.",
+          "ms": 1150.2,
+          "action": "PREVIOUS"
+        },
+        "itn-labels": {
+          "action": "PREVIOUS"
+        },
+        "bias0": {
+          "text": "금금보단 슬라이드로 한 장만 돌아가 주세요.",
+          "ms": 3729.35,
+          "action": "NEXT"
+        },
+        "bias1": {
+          "text": "금금보단 슬라이드로 한 장만 돌아가 주세요.",
+          "ms": 3647.42,
+          "action": "NEXT"
+        },
+        "bias2": {
+          "text": "금금보단 슬라이드로 한 장만 돌아가 주세요.",
+          "ms": 3436.03,
+          "action": "NEXT"
+        }
+      }
+    },
+    "ko-wav-04": {
+      "spoken": "바로 앞 페이지를 다시 보여 주세요.",
+      "expected": "PREVIOUS",
+      "split": "previous",
+      "results": {
+        "sense": {
+          "text": "바로 앞 페이 지를 다시 보여 주세요",
+          "ms": 1123.5,
+          "action": "PREVIOUS"
+        },
+        "sense-labels": {
+          "action": "PREVIOUS"
+        },
+        "itn": {
+          "text": "바로 앞 페이 지를 다시 보여 주세요.",
+          "ms": 911.0,
+          "action": "PREVIOUS"
+        },
+        "itn-labels": {
+          "action": "PREVIOUS"
+        },
+        "bias0": {
+          "text": "페이지를 다시 보여 주세요.",
+          "ms": 2844.07,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "페이지를 다시 보여 주세요.",
+          "ms": 2741.98,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "페이지를 다시 보여 주세요.",
+          "ms": 2995.82,
+          "action": "NONE"
+        }
+      }
+    },
+    "ko-wav-05": {
+      "spoken": "열두 번째 슬라이드를 띄워 줄 수 있나요?",
+      "expected": "12",
+      "split": "previous",
+      "results": {
+        "sense": {
+          "text": "열2번째 슬라이드를 외워줄 수 있나요",
+          "ms": 953.4,
+          "action": "2"
+        },
+        "sense-labels": {
+          "action": "12"
+        },
+        "itn": {
+          "text": "열2번째 슬라이드를 외워줄 수 있나요?",
+          "ms": 1055.8,
+          "action": "2"
+        },
+        "itn-labels": {
+          "action": "12"
+        },
+        "bias0": {
+          "text": "열두 번재 슬라이드를 누워 줄 수가 있나요?",
+          "ms": 3383.15,
+          "action": "12"
+        },
+        "bias1": {
+          "text": "열두 번재 슬라이드를 누워 줄 수가 있나요?",
+          "ms": 3287.36,
+          "action": "12"
+        },
+        "bias2": {
+          "text": "열두 번재 슬라이드를 누워 줄 수가 있나요?",
+          "ms": 3376.6,
+          "action": "12"
+        }
+      }
+    },
+    "ko-wav-06": {
+      "spoken": "이십삼 쪽으로 바로 넘어가 주세요.",
+      "expected": "23",
+      "split": "previous",
+      "results": {
+        "sense": {
+          "text": "23 쪽 으로 바로 넘어가 주세요",
+          "ms": 853.5,
+          "action": "23"
+        },
+        "sense-labels": {
+          "action": "23"
+        },
+        "itn": {
+          "text": "23 쪽 으로 바로 넘어가 주세요.",
+          "ms": 919.5,
+          "action": "23"
+        },
+        "itn-labels": {
+          "action": "23"
+        },
+        "bias0": {
+          "text": "이십삼 쪽으로 바로 넘어가 주세요.",
+          "ms": 2843.25,
+          "action": "23"
+        },
+        "bias1": {
+          "text": "23쪽으로 바로 넘어가 주세요.",
+          "ms": 3113.2,
+          "action": "23"
+        },
+        "bias2": {
+          "text": "23쪽으로 바로 넘어가 주세요.",
+          "ms": 2701.74,
+          "action": "23"
+        }
+      }
+    },
+    "ko-wav-07": {
+      "spoken": "다음 장에서 예산을 설명하겠습니다.",
+      "expected": "NONE",
+      "split": "previous",
+      "results": {
+        "sense": {
+          "text": "다음 장 에서 예산 을 설 명하 겠 습니다",
+          "ms": 934.2,
+          "action": "NONE"
+        },
+        "sense-labels": {
+          "action": "NONE"
+        },
+        "itn": {
+          "text": "다음 장 에서 예산 을 설 명하 겠 습니다.",
+          "ms": 1050.8,
+          "action": "NONE"
+        },
+        "itn-labels": {
+          "action": "NONE"
+        },
+        "bias0": {
+          "text": "다음 창에서 예산을 설명하겠습니다.",
+          "ms": 3376.85,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "다음 장에서 예산을 설명하겠습니다.",
+          "ms": 3030.38,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "다음 장에서 예산을 설명하겠습니다.",
+          "ms": 3043.89,
+          "action": "NONE"
+        }
+      }
+    },
+    "ko-wav-08": {
+      "spoken": "아직 십이 쪽으로 넘기지 마세요.",
+      "expected": "NONE",
+      "split": "previous",
+      "results": {
+        "sense": {
+          "text": "아직 12 쪽 으로 넘 기지 마세요",
+          "ms": 837.1,
+          "action": "NONE"
+        },
+        "sense-labels": {
+          "action": "NONE"
+        },
+        "itn": {
+          "text": "아직 12 쪽 으로 넘 기지 마세요.",
+          "ms": 875.9,
+          "action": "NONE"
+        },
+        "itn-labels": {
+          "action": "NONE"
+        },
+        "bias0": {
+          "text": "아직 지휘적으로 넘기지 마세요.",
+          "ms": 2879.74,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "아직 지휘적으로 넘기지 마세요.",
+          "ms": 2890.87,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "아직 12쪽으로 넘기지 마세요.",
+          "ms": 3008.08,
+          "action": "NONE"
+        }
+      }
+    },
+    "new-01": {
+      "spoken": "두 번째 장으로 가 주세요",
+      "expected": "2",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "두 번째 장 으로 가 주세요",
+          "ms": 733.1,
+          "action": "2"
+        },
+        "sense-labels": {
+          "action": "2"
+        },
+        "itn": {
+          "text": "두 번째 장 으로 가 주세요.",
+          "ms": 778.3,
+          "action": "2"
+        },
+        "itn-labels": {
+          "action": "2"
+        },
+        "bias0": {
+          "text": "언제 장으로 그냥 주스에요.",
+          "ms": 2440.82,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "언제 장으로 그냥 주스에요.",
+          "ms": 2480.23,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "언제 장으로 그냥 주스에요.",
+          "ms": 2568.64,
+          "action": "NONE"
+        }
+      }
+    },
+    "new-02": {
+      "spoken": "열두 쪽을 다시 띄워 주세요",
+      "expected": "12",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "12 쪽 을 다시떼워 주세요",
+          "ms": 795.7,
+          "action": "12"
+        },
+        "sense-labels": {
+          "action": "12"
+        },
+        "itn": {
+          "text": "12 쪽 을 다시떼워 주세요.",
+          "ms": 900.2,
+          "action": "12"
+        },
+        "itn-labels": {
+          "action": "12"
+        },
+        "bias0": {
+          "text": "열두시 누워 주세요.",
+          "ms": 2640.93,
+          "action": "12"
+        },
+        "bias1": {
+          "text": "열두시 누워 주세요.",
+          "ms": 2566.25,
+          "action": "12"
+        },
+        "bias2": {
+          "text": "열두시 누워 주세요.",
+          "ms": 2895.56,
+          "action": "12"
+        }
+      }
+    },
+    "new-03": {
+      "spoken": "스물두 번째 페이지 보여 줘",
+      "expected": "22",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "스2 번째 페이지 보여줘",
+          "ms": 808.0,
+          "action": "2"
+        },
+        "sense-labels": {
+          "action": "2"
+        },
+        "itn": {
+          "text": "22 번째 페이지 보여 줘.",
+          "ms": 892.2,
+          "action": "22"
+        },
+        "itn-labels": {
+          "action": "22"
+        },
+        "bias0": {
+          "text": "스물두 번째 페이지 보여줘.",
+          "ms": 2906.61,
+          "action": "22"
+        },
+        "bias1": {
+          "text": "스물두 번째 페이지 보여줘.",
+          "ms": 2533.15,
+          "action": "22"
+        },
+        "bias2": {
+          "text": "스물두 번째 페이지 보여줘.",
+          "ms": 2618.99,
+          "action": "22"
+        }
+      }
+    },
+    "new-04": {
+      "spoken": "이 페이지로 가 줘, 두 번째 페이지",
+      "expected": "2",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "이 페이로 가져 두 번째 페이지",
+          "ms": 1045.6,
+          "action": "2"
+        },
+        "sense-labels": {
+          "action": "2"
+        },
+        "itn": {
+          "text": "이 페이로 가져 두 번째 페이지.",
+          "ms": 1141.7,
+          "action": "2"
+        },
+        "itn-labels": {
+          "action": "2"
+        },
+        "bias0": {
+          "text": "페이지로 가죠. 두 번째 페이지?",
+          "ms": 3424.65,
+          "action": "2"
+        },
+        "bias1": {
+          "text": "페이지로 가죠. 두 번째 페이지?",
+          "ms": 3489.06,
+          "action": "2"
+        },
+        "bias2": {
+          "text": "이 페이지로 가죠. 두 번째 페이지?",
+          "ms": 3440.54,
+          "action": "2"
+        }
+      }
+    },
+    "new-05": {
+      "spoken": "십이 페이지로 이동해 줘",
+      "expected": "12",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "12 페이 지로 이동 해 줘",
+          "ms": 715.8,
+          "action": "12"
+        },
+        "sense-labels": {
+          "action": "12"
+        },
+        "itn": {
+          "text": "12 페이 지로 이동 해 줘.",
+          "ms": 786.7,
+          "action": "12"
+        },
+        "itn-labels": {
+          "action": "12"
+        },
+        "bias0": {
+          "text": "집이 페이지로 이동해줘",
+          "ms": 2482.69,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "집이 페이지로 이동해줘",
+          "ms": 2429.57,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "집이 페이지로 이동해줘",
+          "ms": 2555.34,
+          "action": "NONE"
+        }
+      }
+    },
+    "new-06": {
+      "spoken": "이십이 쪽으로 갈게요",
+      "expected": "22",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "22 쪽 으로 갈게요",
+          "ms": 657.5,
+          "action": "22"
+        },
+        "sense-labels": {
+          "action": "22"
+        },
+        "itn": {
+          "text": "22 쪽 으로 갈게요.",
+          "ms": 673.5,
+          "action": "22"
+        },
+        "itn-labels": {
+          "action": "22"
+        },
+        "bias0": {
+          "text": "22쪽으로 갈게요.",
+          "ms": 2184.67,
+          "action": "22"
+        },
+        "bias1": {
+          "text": "22쪽으로 갈게요.",
+          "ms": 1940.43,
+          "action": "22"
+        },
+        "bias2": {
+          "text": "22쪽으로 갈게요.",
+          "ms": 2072.08,
+          "action": "22"
+        }
+      }
+    },
+    "new-07": {
+      "spoken": "육 쪽 열어 줘",
+      "expected": "6",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "6쪽 열어 줘",
+          "ms": 573.9,
+          "action": "6"
+        },
+        "sense-labels": {
+          "action": "6"
+        },
+        "itn": {
+          "text": "6쪽 열어 줘.",
+          "ms": 684.2,
+          "action": "6"
+        },
+        "itn-labels": {
+          "action": "6"
+        },
+        "bias0": {
+          "text": "육 쪽 연어줘.",
+          "ms": 1901.65,
+          "action": "6"
+        },
+        "bias1": {
+          "text": "육쪽 열어줘.",
+          "ms": 1792.89,
+          "action": "6"
+        },
+        "bias2": {
+          "text": "육쪽 열어줘.",
+          "ms": 2058.52,
+          "action": "6"
+        }
+      }
+    },
+    "new-08": {
+      "spoken": "열여섯 번째 슬라이드로 가 줘",
+      "expected": "16",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "여려섯 번째 슬라이드로 가 죠",
+          "ms": 822.7,
+          "action": "6"
+        },
+        "sense-labels": {
+          "action": "6"
+        },
+        "itn": {
+          "text": "여려섯 번째 슬라이드로 가 죠.",
+          "ms": 928.6,
+          "action": "6"
+        },
+        "itn-labels": {
+          "action": "6"
+        },
+        "bias0": {
+          "text": "여리여섯 언제 슬라이드로 가죠?",
+          "ms": 2804.09,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "여리여섯 언제 슬라이드로 가죠?",
+          "ms": 2866.29,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "열여섯 언제 슬라이드로 가죠?",
+          "ms": 2617.25,
+          "action": "16"
+        }
+      }
+    },
+    "new-09": {
+      "spoken": "이십육 쪽을 띄워 주세요",
+      "expected": "26",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "26 쪽 을떼워 주세요",
+          "ms": 756.4,
+          "action": "26"
+        },
+        "sense-labels": {
+          "action": "26"
+        },
+        "itn": {
+          "text": "26 쪽 을떼워 주세요.",
+          "ms": 871.7,
+          "action": "26"
+        },
+        "itn-labels": {
+          "action": "26"
+        },
+        "bias0": {
+          "text": "26쪽을 누워 주세요.",
+          "ms": 2473.62,
+          "action": "26"
+        },
+        "bias1": {
+          "text": "26쪽을 누워 주세요.",
+          "ms": 2528.75,
+          "action": "26"
+        },
+        "bias2": {
+          "text": "26쪽을 누워 주세요.",
+          "ms": 2380.29,
+          "action": "26"
+        }
+      }
+    },
+    "new-10": {
+      "spoken": "열한 번째 페이지로 가자",
+      "expected": "11",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "11 번째 페이 지로 가자",
+          "ms": 769.4,
+          "action": "11"
+        },
+        "sense-labels": {
+          "action": "11"
+        },
+        "itn": {
+          "text": "11 번째 페이 지로 가자.",
+          "ms": 774.7,
+          "action": "11"
+        },
+        "itn-labels": {
+          "action": "11"
+        },
+        "bias0": {
+          "text": "열한 문제 페이지로 가자.",
+          "ms": 2416.89,
+          "action": "11"
+        },
+        "bias1": {
+          "text": "열한 페이지로 가자.",
+          "ms": 2353.49,
+          "action": "11"
+        },
+        "bias2": {
+          "text": "열한 페이지로 가자.",
+          "ms": 2429.31,
+          "action": "11"
+        }
+      }
+    },
+    "new-11": {
+      "spoken": "이십일 쪽으로",
+      "expected": "21",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "21 쪽 으로",
+          "ms": 598.0,
+          "action": "21"
+        },
+        "sense-labels": {
+          "action": "21"
+        },
+        "itn": {
+          "text": "21 쪽 으로.",
+          "ms": 659.9,
+          "action": "21"
+        },
+        "itn-labels": {
+          "action": "21"
+        },
+        "bias0": {
+          "text": "21적으로",
+          "ms": 1938.38,
+          "action": "21"
+        },
+        "bias1": {
+          "text": "21쪽으로",
+          "ms": 1888.41,
+          "action": "21"
+        },
+        "bias2": {
+          "text": "21쪽으로",
+          "ms": 2028.83,
+          "action": "21"
+        }
+      }
+    },
+    "new-12": {
+      "spoken": "삼십 쪽 보여 줄래요",
+      "expected": "30",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "30 쪽 보여 줄래요",
+          "ms": 709.0,
+          "action": "30"
+        },
+        "sense-labels": {
+          "action": "30"
+        },
+        "itn": {
+          "text": "30 쪽 보여 줄래요.",
+          "ms": 723.1,
+          "action": "30"
+        },
+        "itn-labels": {
+          "action": "30"
+        },
+        "bias0": {
+          "text": "잠시 쪽 보여줄래요.",
+          "ms": 2362.49,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "잠시 쪽 보여줄래요.",
+          "ms": 2435.26,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "30쪽 보여줄래요.",
+          "ms": 2574.55,
+          "action": "30"
+        }
+      }
+    },
+    "new-13": {
+      "spoken": "다음으로 한 장 넘겨 줘",
+      "expected": "NEXT",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "다음 으로 한 장 넘겨줘",
+          "ms": 733.9,
+          "action": "NEXT"
+        },
+        "sense-labels": {
+          "action": "NEXT"
+        },
+        "itn": {
+          "text": "다음 으로 한 장 넘겨줘.",
+          "ms": 734.7,
+          "action": "NEXT"
+        },
+        "itn-labels": {
+          "action": "NEXT"
+        },
+        "bias0": {
+          "text": "다음으로 한 장 넘겨줘.",
+          "ms": 2742.32,
+          "action": "NEXT"
+        },
+        "bias1": {
+          "text": "다음으로 한 장 넘겨줘.",
+          "ms": 2514.25,
+          "action": "NEXT"
+        },
+        "bias2": {
+          "text": "다음으로 한 장 넘겨줘.",
+          "ms": 2480.2,
+          "action": "NEXT"
+        }
+      }
+    },
+    "new-14": {
+      "spoken": "직전 슬라이드로 돌아가자",
+      "expected": "PREVIOUS",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "직전 슬라이드로 돌아가 가자",
+          "ms": 821.8,
+          "action": "PREVIOUS"
+        },
+        "sense-labels": {
+          "action": "PREVIOUS"
+        },
+        "itn": {
+          "text": "직전 슬라이드로 돌아가 가자.",
+          "ms": 839.4,
+          "action": "PREVIOUS"
+        },
+        "itn-labels": {
+          "action": "PREVIOUS"
+        },
+        "bias0": {
+          "text": "직전 슬라이드로 돌아가자.",
+          "ms": 2723.55,
+          "action": "PREVIOUS"
+        },
+        "bias1": {
+          "text": "직전 슬라이드로 돌아가자.",
+          "ms": 2784.13,
+          "action": "PREVIOUS"
+        },
+        "bias2": {
+          "text": "직전 슬라이드로 돌아가자.",
+          "ms": 2831.95,
+          "action": "PREVIOUS"
+        }
+      }
+    },
+    "new-15": {
+      "spoken": "이제 다음 페이지 볼게요",
+      "expected": "NEXT",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "이제 다음 페이지 볼게요",
+          "ms": 770.3,
+          "action": "NEXT"
+        },
+        "sense-labels": {
+          "action": "NEXT"
+        },
+        "itn": {
+          "text": "이제 다음 페이지 볼게요.",
+          "ms": 884.0,
+          "action": "NEXT"
+        },
+        "itn-labels": {
+          "action": "NEXT"
+        },
+        "bias0": {
+          "text": "이제 다음 페이지 볼게요,",
+          "ms": 2398.44,
+          "action": "NEXT"
+        },
+        "bias1": {
+          "text": "이제 다음 페이지 볼게요,",
+          "ms": 2336.79,
+          "action": "NEXT"
+        },
+        "bias2": {
+          "text": "이제 다음 페이지 볼게요,",
+          "ms": 2451.83,
+          "action": "NEXT"
+        }
+      }
+    },
+    "new-16": {
+      "spoken": "한 장만 뒤로 보내 주세요",
+      "expected": "PREVIOUS",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "한 장만 뒤 로 보내 주세요",
+          "ms": 863.7,
+          "action": "PREVIOUS"
+        },
+        "sense-labels": {
+          "action": "PREVIOUS"
+        },
+        "itn": {
+          "text": "한 장만 뒤 로 보내 주세요.",
+          "ms": 819.4,
+          "action": "PREVIOUS"
+        },
+        "itn-labels": {
+          "action": "PREVIOUS"
+        },
+        "bias0": {
+          "text": "한 장만 뒤로 보내주세요.",
+          "ms": 2762.03,
+          "action": "PREVIOUS"
+        },
+        "bias1": {
+          "text": "한 장만 뒤로 보내주세요.",
+          "ms": 2732.2,
+          "action": "PREVIOUS"
+        },
+        "bias2": {
+          "text": "한 장만 뒤로 보내주세요.",
+          "ms": 2618.63,
+          "action": "PREVIOUS"
+        }
+      }
+    },
+    "new-17": {
+      "spoken": "열두 쪽으로 가지 마",
+      "expected": "NONE",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "열2 쪽 으로 가지 지마",
+          "ms": 643.2,
+          "action": "NONE"
+        },
+        "sense-labels": {
+          "action": "NONE"
+        },
+        "itn": {
+          "text": "열2 쪽 으로 가지 지마.",
+          "ms": 763.0,
+          "action": "NONE"
+        },
+        "itn-labels": {
+          "action": "NONE"
+        },
+        "bias0": {
+          "text": "열두 쪽으로 가지 마.",
+          "ms": 2409.56,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "열두 쪽으로 가지 마.",
+          "ms": 2046.23,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "열두 쪽으로 가지 마.",
+          "ms": 2209.09,
+          "action": "NONE"
+        }
+      }
+    },
+    "new-18": {
+      "spoken": "두 쪽하고 열두 쪽 중 어디였지",
+      "expected": "NONE",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "두 쪽 하고 12족 중 어디 였지",
+          "ms": 1016.7,
+          "action": "NONE"
+        },
+        "sense-labels": {
+          "action": "NONE"
+        },
+        "itn": {
+          "text": "두 쪽 하고 12족 중 어디 였지?",
+          "ms": 972.0,
+          "action": "NONE"
+        },
+        "itn-labels": {
+          "action": "NONE"
+        },
+        "bias0": {
+          "text": "열두 쪽 중 어디였지?",
+          "ms": 3049.92,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "열두쪽 중 어디였지?",
+          "ms": 2872.67,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "열두쪽 중 어디였지?",
+          "ms": 3310.5,
+          "action": "NONE"
+        }
+      }
+    },
+    "new-19": {
+      "spoken": "다음 장은 조금 있다가 볼 거예요",
+      "expected": "NONE",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "다음 장은 조금 있 다가 볼 거예요",
+          "ms": 901.4,
+          "action": "NONE"
+        },
+        "sense-labels": {
+          "action": "NONE"
+        },
+        "itn": {
+          "text": "다음 장은 조금 있 다가 볼 거예요.",
+          "ms": 961.6,
+          "action": "NONE"
+        },
+        "itn-labels": {
+          "action": "NONE"
+        },
+        "bias0": {
+          "text": "다음 장은 조금 있다가 볼 거예요.",
+          "ms": 3240.46,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "다음 장은 조금 있다가 볼 거예요.",
+          "ms": 2989.04,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "다음 장은 조금 있다가 볼 거예요.",
+          "ms": 2989.34,
+          "action": "NONE"
+        }
+      }
+    },
+    "new-20": {
+      "spoken": "삼십일 페이지 보여 줘",
+      "expected": "NONE",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "31 페이지 보여 줘",
+          "ms": 711.6,
+          "action": "NONE"
+        },
+        "sense-labels": {
+          "action": "NONE"
+        },
+        "itn": {
+          "text": "31 페이지 보여 줘.",
+          "ms": 769.4,
+          "action": "NONE"
+        },
+        "itn-labels": {
+          "action": "NONE"
+        },
+        "bias0": {
+          "text": "31 페이지 보여줘?",
+          "ms": 2309.3,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "31 페이지 보여줘?",
+          "ms": 2381.79,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "31 페이지 보여줘?",
+          "ms": 2572.5,
+          "action": "NONE"
+        }
+      }
+    },
+    "new-21": {
+      "spoken": "십육 쪽에 그래프가 있어요",
+      "expected": "NONE",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "16 쪽 에 그래프 가 있 어요",
+          "ms": 796.5,
+          "action": "16"
+        },
+        "sense-labels": {
+          "action": "16"
+        },
+        "itn": {
+          "text": "16 쪽 에 그래프 가 있 어요.",
+          "ms": 919.2,
+          "action": "16"
+        },
+        "itn-labels": {
+          "action": "16"
+        },
+        "bias0": {
+          "text": "16 쪽에 그래프가 있어요.",
+          "ms": 2839.21,
+          "action": "16"
+        },
+        "bias1": {
+          "text": "16쪽에 그래프가 있어요.",
+          "ms": 2683.86,
+          "action": "16"
+        },
+        "bias2": {
+          "text": "16쪽에 그래프가 있어요.",
+          "ms": 2816.23,
+          "action": "16"
+        }
+      }
+    },
+    "new-22": {
+      "spoken": "화면 그대로 잠깐 기다려 줘",
+      "expected": "NONE",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "화면 그대로 잠깐 기다려 줘",
+          "ms": 837.2,
+          "action": "NONE"
+        },
+        "sense-labels": {
+          "action": "NONE"
+        },
+        "itn": {
+          "text": "화면 그대로 잠깐 기다려 줘.",
+          "ms": 1014.9,
+          "action": "NONE"
+        },
+        "itn-labels": {
+          "action": "NONE"
+        },
+        "bias0": {
+          "text": "아니면 그대로 잠깐 기다려져.",
+          "ms": 2928.84,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "아니면 그대로 잠깐 기다려져.",
+          "ms": 2817.95,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "아니면 그대로 잠깐 기다려져.",
+          "ms": 2976.47,
+          "action": "NONE"
+        }
+      }
+    },
+    "new-23": {
+      "spoken": "앞으로 두 장 넘겨 줘",
+      "expected": "NONE",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "앞 으로 두 장 넘겨 져",
+          "ms": 720.1,
+          "action": "NONE"
+        },
+        "sense-labels": {
+          "action": "NONE"
+        },
+        "itn": {
+          "text": "앞 으로 두 장 넘겨져.",
+          "ms": 744.4,
+          "action": "NONE"
+        },
+        "itn-labels": {
+          "action": "NONE"
+        },
+        "bias0": {
+          "text": "앞으로 도장 넘겨줘.",
+          "ms": 2536.08,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "앞으로 도장 넘겨줘.",
+          "ms": 2648.31,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "앞으로 도장 넘겨줘.",
+          "ms": 2929.88,
+          "action": "NONE"
+        }
+      }
+    },
+    "new-24": {
+      "spoken": "열한 쪽 아니면 스물한 쪽이었던 것 같아",
+      "expected": "NONE",
+      "split": "new",
+      "results": {
+        "sense": {
+          "text": "11 쪽 아니면 스 한 쪽 이 었 던 것 같 아",
+          "ms": 1196.0,
+          "action": "NONE"
+        },
+        "sense-labels": {
+          "action": "NONE"
+        },
+        "itn": {
+          "text": "11 쪽 아니면 스 한 쪽 이 었 던 것 같.",
+          "ms": 1147.7,
+          "action": "NONE"
+        },
+        "itn-labels": {
+          "action": "NONE"
+        },
+        "bias0": {
+          "text": "열한 쪽 아니면 21 쪽이었던 것 같아.",
+          "ms": 3892.68,
+          "action": "NONE"
+        },
+        "bias1": {
+          "text": "열한 쪽 아니면 21쪽이었던 것 같아.",
+          "ms": 3652.81,
+          "action": "NONE"
+        },
+        "bias2": {
+          "text": "열한쪽 아니면 스물한쪽이었던 것 같아.",
+          "ms": 3516.67,
+          "action": "NONE"
+        }
+      }
+    }
+  },
+  "phrases": [
+    {
+      "spoken": "이 페이지 보여 주세요",
+      "expected": "2",
+      "transcript": "이 페이지 보여 주세요.",
+      "jev_default": "NONE",
+      "jev_korean_labels": "NONE"
+    },
+    {
+      "spoken": "두 번째 페이지 보여 주세요",
+      "expected": "2",
+      "transcript": "두 번째 페이지 보여 주세요.",
+      "jev_default": "2",
+      "jev_korean_labels": "2"
+    },
+    {
+      "spoken": "육 페이지 보여 주세요",
+      "expected": "6",
+      "transcript": "6 페이지 보여 주세요.",
+      "jev_default": "6",
+      "jev_korean_labels": "6"
+    },
+    {
+      "spoken": "여섯 번째 페이지 보여 주세요",
+      "expected": "6",
+      "transcript": "여섯 번째 페이지 보여 주세요.",
+      "jev_default": "6",
+      "jev_korean_labels": "6"
+    },
+    {
+      "spoken": "십 페이지 보여 주세요",
+      "expected": "10",
+      "transcript": "10 페이지 보여 주세요.",
+      "jev_default": "10",
+      "jev_korean_labels": "10"
+    },
+    {
+      "spoken": "열 번째 페이지 보여 주세요",
+      "expected": "10",
+      "transcript": "열 번째 페이지 보여 주세요.",
+      "jev_default": "10",
+      "jev_korean_labels": "10"
+    },
+    {
+      "spoken": "십이 페이지 보여 주세요",
+      "expected": "12",
+      "transcript": "12 페이지 보여 주세요.",
+      "jev_default": "12",
+      "jev_korean_labels": "12"
+    },
+    {
+      "spoken": "열두 번째 페이지 보여 주세요",
+      "expected": "12",
+      "transcript": "12 번째 페이지 보여 주세요.",
+      "jev_default": "12",
+      "jev_korean_labels": "12"
+    },
+    {
+      "spoken": "십육 페이지 보여 주세요",
+      "expected": "16",
+      "transcript": "16 페이지 보여 주세요.",
+      "jev_default": "16",
+      "jev_korean_labels": "16"
+    },
+    {
+      "spoken": "열여섯 번째 페이지 보여 주세요",
+      "expected": "16",
+      "transcript": "여섯 번째 페이지 보여 주세요.",
+      "jev_default": "6",
+      "jev_korean_labels": "6"
+    },
+    {
+      "spoken": "이십 페이지 보여 주세요",
+      "expected": "20",
+      "transcript": "20 페이지 보여 주세요.",
+      "jev_default": "20",
+      "jev_korean_labels": "20"
+    },
+    {
+      "spoken": "스무 번째 페이지 보여 주세요",
+      "expected": "20",
+      "transcript": "20 번째 페이지 보여 주세요.",
+      "jev_default": "20",
+      "jev_korean_labels": "20"
+    },
+    {
+      "spoken": "이십일 페이지 보여 주세요",
+      "expected": "21",
+      "transcript": "21 페이지 보여 주세요.",
+      "jev_default": "21",
+      "jev_korean_labels": "21"
+    },
+    {
+      "spoken": "스물한 번째 페이지 보여 주세요",
+      "expected": "21",
+      "transcript": "스1 번째 페이지 보여 주세요.",
+      "jev_default": "1",
+      "jev_korean_labels": "1"
+    },
+    {
+      "spoken": "이십이 페이지 보여 주세요",
+      "expected": "22",
+      "transcript": "22 페이지 보여 주세요.",
+      "jev_default": "22",
+      "jev_korean_labels": "22"
+    },
+    {
+      "spoken": "스물두 번째 페이지 보여 주세요",
+      "expected": "22",
+      "transcript": "스2 번째 페이지 보여 주세요.",
+      "jev_default": "2",
+      "jev_korean_labels": "2"
+    },
+    {
+      "spoken": "이십육 페이지 보여 주세요",
+      "expected": "26",
+      "transcript": "26 페이지 보여 주세요.",
+      "jev_default": "26",
+      "jev_korean_labels": "26"
+    },
+    {
+      "spoken": "스물여섯 번째 페이지 보여 주세요",
+      "expected": "26",
+      "transcript": "26 번째 페이지 보여 주세요.",
+      "jev_default": "26",
+      "jev_korean_labels": "26"
+    },
+    {
+      "spoken": "삼십 페이지 보여 주세요",
+      "expected": "30",
+      "transcript": "30 페이지 보여 주세요.",
+      "jev_default": "30",
+      "jev_korean_labels": "30"
+    },
+    {
+      "spoken": "서른 번째 페이지 보여 주세요",
+      "expected": "30",
+      "transcript": "3른 번째 페이지 보여 주세요.",
+      "jev_default": "3",
+      "jev_korean_labels": "3"
+    }
+  ],
+  "jev_requests": [
+    {
+      "id": "ko-wav-01",
+      "mode": "default",
+      "action": "NEXT",
+      "ms": 704
+    },
+    {
+      "id": "ko-wav-01",
+      "mode": "labels",
+      "action": "NEXT",
+      "ms": 412
+    },
+    {
+      "id": "ko-wav-05",
+      "mode": "labels",
+      "action": "12",
+      "ms": 398
+    },
+    {
+      "id": "ko-wav-05",
+      "mode": "default",
+      "action": "12",
+      "ms": 441
+    },
+    {
+      "id": "new-01",
+      "mode": "default",
+      "action": "2",
+      "ms": 416
+    },
+    {
+      "id": "new-01",
+      "mode": "labels",
+      "action": "2",
+      "ms": 420
+    },
+    {
+      "id": "new-05",
+      "mode": "labels",
+      "action": "12",
+      "ms": 408
+    },
+    {
+      "id": "new-05",
+      "mode": "default",
+      "action": "12",
+      "ms": 403
+    },
+    {
+      "id": "new-09",
+      "mode": "default",
+      "action": "26",
+      "ms": 421
+    },
+    {
+      "id": "new-09",
+      "mode": "labels",
+      "action": "26",
+      "ms": 384
+    },
+    {
+      "id": "new-13",
+      "mode": "labels",
+      "action": "NEXT",
+      "ms": 410
+    },
+    {
+      "id": "new-13",
+      "mode": "default",
+      "action": "NEXT",
+      "ms": 504
+    },
+    {
+      "id": "new-17",
+      "mode": "default",
+      "action": "NONE",
+      "ms": 399
+    },
+    {
+      "id": "new-17",
+      "mode": "labels",
+      "action": "NONE",
+      "ms": 406
+    },
+    {
+      "id": "new-21",
+      "mode": "labels",
+      "action": "16",
+      "ms": 442
+    },
+    {
+      "id": "new-21",
+      "mode": "default",
+      "action": "16",
+      "ms": 391
+    }
+  ],
+  "jev_repeat": [
+    {
+      "id": "ko-wav-05",
+      "mode": "default",
+      "action": "2"
+    },
+    {
+      "id": "ko-wav-05",
+      "mode": "labels",
+      "action": "12"
+    },
+    {
+      "id": "new-03",
+      "mode": "default",
+      "action": "22"
+    },
+    {
+      "id": "new-03",
+      "mode": "labels",
+      "action": "22"
+    },
+    {
+      "id": "new-08",
+      "mode": "default",
+      "action": "6"
+    },
+    {
+      "id": "new-08",
+      "mode": "labels",
+      "action": "6"
+    },
+    {
+      "id": "new-21",
+      "mode": "default",
+      "action": "16"
+    },
+    {
+      "id": "new-21",
+      "mode": "labels",
+      "action": "16"
+    },
+    {
+      "id": "ko-wav-05",
+      "mode": "labels",
+      "action": "12"
+    },
+    {
+      "id": "ko-wav-05",
+      "mode": "default",
+      "action": "2"
+    },
+    {
+      "id": "new-03",
+      "mode": "labels",
+      "action": "22"
+    },
+    {
+      "id": "new-03",
+      "mode": "default",
+      "action": "22"
+    },
+    {
+      "id": "new-08",
+      "mode": "labels",
+      "action": "6"
+    },
+    {
+      "id": "new-08",
+      "mode": "default",
+      "action": "6"
+    },
+    {
+      "id": "new-21",
+      "mode": "labels",
+      "action": "16"
+    },
+    {
+      "id": "new-21",
+      "mode": "default",
+      "action": "16"
+    },
+    {
+      "id": "ko-wav-05",
+      "mode": "default",
+      "action": "2"
+    },
+    {
+      "id": "ko-wav-05",
+      "mode": "labels",
+      "action": "12"
+    },
+    {
+      "id": "new-03",
+      "mode": "default",
+      "action": "22"
+    },
+    {
+      "id": "new-03",
+      "mode": "labels",
+      "action": "22"
+    },
+    {
+      "id": "new-08",
+      "mode": "default",
+      "action": "6"
+    },
+    {
+      "id": "new-08",
+      "mode": "labels",
+      "action": "6"
+    },
+    {
+      "id": "new-21",
+      "mode": "default",
+      "action": "16"
+    },
+    {
+      "id": "new-21",
+      "mode": "labels",
+      "action": "16"
+    }
+  ]
+}

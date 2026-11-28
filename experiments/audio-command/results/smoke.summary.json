@@ -1,0 +1,42 @@
+{
+  "host": "DESKTOP-R2L579U",
+  "metric": "client request construction through complete response validation; excludes audio capture, local STT, GPIO and PDF execution",
+  "ordering": "seeded shuffled cases, alternating model order, serial HTTP, persistent client, no retries; warmups excluded",
+  "flash_model": "gemini-3.5-flash-lite",
+  "results": {
+    "decisions": {
+      "trials": 2,
+      "unique_audio": 2,
+      "exact": 1,
+      "errors": 0,
+      "false_activation": 0,
+      "p50_ms": 894.265,
+      "p95_ms": 1002.81,
+      "categories": {
+        "page": {
+          "n": 2,
+          "exact": 1
+        }
+      },
+      "failed_ids": [
+        "page-ko-wav-02"
+      ]
+    },
+    "flash": {
+      "trials": 2,
+      "unique_audio": 2,
+      "exact": 2,
+      "errors": 0,
+      "false_activation": 0,
+      "p50_ms": 1417.845,
+      "p95_ms": 1656.5,
+      "categories": {
+        "page": {
+          "n": 2,
+          "exact": 2
+        }
+      },
+      "failed_ids": []
+    }
+  }
+}

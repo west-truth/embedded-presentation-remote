@@ -1,0 +1,254 @@
+[
+  {
+    "id": "dev-01",
+    "locale": "en",
+    "category": "direct",
+    "text": "Advance to the next slide.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-02",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Shall we go one page ahead?",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-03",
+    "locale": "en",
+    "category": "natural",
+    "text": "Okay, let's see the slide that comes after this.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-04",
+    "locale": "en",
+    "category": "direct",
+    "text": "Show me the next page now.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-05",
+    "locale": "en",
+    "category": "direct",
+    "text": "Go backward one page.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-06",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Could we step back by a single slide?",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-07",
+    "locale": "en",
+    "category": "natural",
+    "text": "Put up the slide right before the current one.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-08",
+    "locale": "en",
+    "category": "direct",
+    "text": "Move one slide back, please.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-09",
+    "locale": "en",
+    "category": "direct",
+    "text": "Open slide 6 now.",
+    "expected_action": "GOTO",
+    "expected_page": 6,
+    "page_count": 30
+  },
+  {
+    "id": "dev-10",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Would you put the ninth slide on screen?",
+    "expected_action": "GOTO",
+    "expected_page": 9,
+    "page_count": 30
+  },
+  {
+    "id": "dev-11",
+    "locale": "en",
+    "category": "direct",
+    "text": "Jump to page seventeen, please.",
+    "expected_action": "GOTO",
+    "expected_page": 17,
+    "page_count": 30
+  },
+  {
+    "id": "dev-12",
+    "locale": "en",
+    "category": "natural",
+    "text": "Take us directly to slide 25.",
+    "expected_action": "GOTO",
+    "expected_page": 25,
+    "page_count": 30
+  },
+  {
+    "id": "dev-13",
+    "locale": "en",
+    "category": "natural",
+    "text": "Bring up the second slide.",
+    "expected_action": "GOTO",
+    "expected_page": 2,
+    "page_count": 30
+  },
+  {
+    "id": "dev-14",
+    "locale": "en",
+    "category": "indirect",
+    "text": "May we look at page twenty-eight now?",
+    "expected_action": "GOTO",
+    "expected_page": 28,
+    "page_count": 30
+  },
+  {
+    "id": "dev-15",
+    "locale": "en",
+    "category": "commentary",
+    "text": "The explanation for this result is on slide 6.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-16",
+    "locale": "en",
+    "category": "commentary",
+    "text": "On the ninth slide we listed the expenses.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-17",
+    "locale": "en",
+    "category": "commentary",
+    "text": "There are five rows in the table on slide 25.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-18",
+    "locale": "en",
+    "category": "commentary",
+    "text": "Our agenda on page 17 includes a short break.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-19",
+    "locale": "en",
+    "category": "commentary",
+    "text": "The team will see slide 28 later.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-20",
+    "locale": "en",
+    "category": "commentary",
+    "text": "The slide after this contains the summary.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-21",
+    "locale": "en",
+    "category": "commentary",
+    "text": "We discussed the graph on the slide before this.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-22",
+    "locale": "en",
+    "category": "negation",
+    "text": "Leave page 2 unopened for now.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-23",
+    "locale": "en",
+    "category": "negation",
+    "text": "Please stay here and do not advance.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-24",
+    "locale": "en",
+    "category": "quote",
+    "text": "The sign says “open slide 6.”",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-25",
+    "locale": "en",
+    "category": "conditional",
+    "text": "After questions, bring up slide 17.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-26",
+    "locale": "en",
+    "category": "alternatives",
+    "text": "Show slide 6 or maybe slide 9.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-27",
+    "locale": "en",
+    "category": "mixed_intents",
+    "text": "Go to slide 2 and then turn back one slide.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "dev-28",
+    "locale": "en",
+    "category": "repeated_movement",
+    "text": "Could you go forward four slides?",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  }
+]

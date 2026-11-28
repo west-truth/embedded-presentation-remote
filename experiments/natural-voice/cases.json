@@ -1,0 +1,830 @@
+[
+  {
+    "id": "en-01",
+    "locale": "en",
+    "category": "natural",
+    "text": "Let's move on.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-02",
+    "locale": "en",
+    "category": "direct",
+    "text": "Next slide, please.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-03",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Can we see the following slide?",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-04",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Go ahead to the next one.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-05",
+    "locale": "en",
+    "category": "natural",
+    "text": "Advance one slide.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-06",
+    "locale": "en",
+    "category": "indirect",
+    "text": "I'd like to see what's on the next slide.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-07",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Would you mind moving on to the next page?",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-08",
+    "locale": "en",
+    "category": "self_correction",
+    "text": "Go back. Actually, move forward one slide.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-09",
+    "locale": "en",
+    "category": "contrast",
+    "text": "Keep going to the next slide instead of going back.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-10",
+    "locale": "en",
+    "category": "natural",
+    "text": "Take us one slide forward.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-11",
+    "locale": "en",
+    "category": "natural",
+    "text": "Can you go back one slide?",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-12",
+    "locale": "en",
+    "category": "direct",
+    "text": "Previous slide, please.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-13",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Let's see the slide before this one.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-14",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Could you rewind by one page?",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-15",
+    "locale": "en",
+    "category": "natural",
+    "text": "Take us to the preceding slide.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-16",
+    "locale": "en",
+    "category": "contrast",
+    "text": "Don't advance. Go back a slide instead.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-17",
+    "locale": "en",
+    "category": "self_correction",
+    "text": "Wait, not the next one. The one before this.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-18",
+    "locale": "en",
+    "category": "natural",
+    "text": "Step back one slide.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-19",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Would you show the previous page again?",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-20",
+    "locale": "en",
+    "category": "natural",
+    "text": "Back one, please.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-21",
+    "locale": "en",
+    "category": "direct",
+    "text": "Go to page twelve.",
+    "expected_action": "GOTO",
+    "expected_page": 12,
+    "page_count": 30
+  },
+  {
+    "id": "en-22",
+    "locale": "en",
+    "category": "direct",
+    "text": "Jump straight to slide 30.",
+    "expected_action": "GOTO",
+    "expected_page": 30,
+    "page_count": 30
+  },
+  {
+    "id": "en-23",
+    "locale": "en",
+    "category": "direct",
+    "text": "Open the first slide.",
+    "expected_action": "GOTO",
+    "expected_page": 1,
+    "page_count": 30
+  },
+  {
+    "id": "en-24",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Could you pull up slide five for me?",
+    "expected_action": "GOTO",
+    "expected_page": 5,
+    "page_count": 30
+  },
+  {
+    "id": "en-25",
+    "locale": "en",
+    "category": "indirect",
+    "text": "Could you bring up page twelve again?",
+    "expected_action": "GOTO",
+    "expected_page": 12,
+    "page_count": 30
+  },
+  {
+    "id": "en-26",
+    "locale": "en",
+    "category": "natural",
+    "text": "Show us the twenty-fourth slide.",
+    "expected_action": "GOTO",
+    "expected_page": 24,
+    "page_count": 30
+  },
+  {
+    "id": "en-27",
+    "locale": "en",
+    "category": "natural",
+    "text": "Take me to page eight.",
+    "expected_action": "GOTO",
+    "expected_page": 8,
+    "page_count": 30
+  },
+  {
+    "id": "en-28",
+    "locale": "en",
+    "category": "natural",
+    "text": "Page seven, please.",
+    "expected_action": "GOTO",
+    "expected_page": 7,
+    "page_count": 30
+  },
+  {
+    "id": "en-29",
+    "locale": "en",
+    "category": "indirect",
+    "text": "I would like to see slide eleven now.",
+    "expected_action": "GOTO",
+    "expected_page": 11,
+    "page_count": 30
+  },
+  {
+    "id": "en-30",
+    "locale": "en",
+    "category": "direct",
+    "text": "Jump to page twenty-two.",
+    "expected_action": "GOTO",
+    "expected_page": 22,
+    "page_count": 30
+  },
+  {
+    "id": "en-31",
+    "locale": "en",
+    "category": "natural",
+    "text": "Let's put the third slide on screen.",
+    "expected_action": "GOTO",
+    "expected_page": 3,
+    "page_count": 30
+  },
+  {
+    "id": "en-32",
+    "locale": "en",
+    "category": "self_correction",
+    "text": "Go to page twelve. Sorry, I mean page thirteen.",
+    "expected_action": "GOTO",
+    "expected_page": 13,
+    "page_count": 30
+  },
+  {
+    "id": "en-33",
+    "locale": "en",
+    "category": "contrast",
+    "text": "Please open page fourteen instead of going to the next slide.",
+    "expected_action": "GOTO",
+    "expected_page": 14,
+    "page_count": 30
+  },
+  {
+    "id": "en-34",
+    "locale": "en",
+    "category": "self_correction",
+    "text": "Slide six, no, slide four please.",
+    "expected_action": "GOTO",
+    "expected_page": 4,
+    "page_count": 30
+  },
+  {
+    "id": "en-35",
+    "locale": "en",
+    "category": "natural",
+    "text": "Go to the last slide.",
+    "expected_action": "GOTO",
+    "expected_page": 30,
+    "page_count": 30
+  },
+  {
+    "id": "en-36",
+    "locale": "en",
+    "category": "contrast",
+    "text": "Don't show slide twelve, show slide twenty-one.",
+    "expected_action": "GOTO",
+    "expected_page": 21,
+    "page_count": 30
+  },
+  {
+    "id": "en-37",
+    "locale": "en",
+    "category": "commentary",
+    "text": "I'll explain page twelve later.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-38",
+    "locale": "en",
+    "category": "commentary",
+    "text": "We're on page twelve right now.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-39",
+    "locale": "en",
+    "category": "commentary",
+    "text": "You can find the source on slide twenty.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-40",
+    "locale": "en",
+    "category": "commentary",
+    "text": "The next slide has phone numbers on it.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-41",
+    "locale": "en",
+    "category": "commentary",
+    "text": "We need about two minutes for introductions.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-42",
+    "locale": "en",
+    "category": "commentary",
+    "text": "On the previous slide, that diagram shows the whole process.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-43",
+    "locale": "en",
+    "category": "commentary",
+    "text": "You can see that our revenue doubled.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-44",
+    "locale": "en",
+    "category": "commentary",
+    "text": "Is there a question about page seven?",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-45",
+    "locale": "en",
+    "category": "negation",
+    "text": "Don't go to the next slide.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-46",
+    "locale": "en",
+    "category": "negation",
+    "text": "Do not go back.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-47",
+    "locale": "en",
+    "category": "negation",
+    "text": "Please don't open page twelve.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-48",
+    "locale": "en",
+    "category": "negation",
+    "text": "I don't want to see the previous slide.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-49",
+    "locale": "en",
+    "category": "negation",
+    "text": "Do anything except advance the slide.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-50",
+    "locale": "en",
+    "category": "hypothetical",
+    "text": "If we went back a slide, you would see the table.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-51",
+    "locale": "en",
+    "category": "hypothetical",
+    "text": "Imagine that I ask you to go to slide sixteen later.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-52",
+    "locale": "en",
+    "category": "conditional",
+    "text": "When I say ready, move on to the next slide.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-53",
+    "locale": "en",
+    "category": "alternatives",
+    "text": "Go to page twelve or page fourteen.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-54",
+    "locale": "en",
+    "category": "alternatives",
+    "text": "Can you move forward or back one slide?",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-55",
+    "locale": "en",
+    "category": "alternatives",
+    "text": "Could you bring up one of slides six and seven?",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-56",
+    "locale": "en",
+    "category": "ambiguous_correction",
+    "text": "Go to page six. Sorry, I meant the other one.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-57",
+    "locale": "en",
+    "category": "bounds",
+    "text": "Go to page zero.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-58",
+    "locale": "en",
+    "category": "bounds",
+    "text": "Show slide thirty-one.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-59",
+    "locale": "en",
+    "category": "bounds",
+    "text": "Jump to page minus one.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-60",
+    "locale": "en",
+    "category": "bounds",
+    "text": "Jump to slide one hundred and five.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-61",
+    "locale": "en",
+    "category": "missing_page",
+    "text": "Can you jump to that slide?",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-62",
+    "locale": "en",
+    "category": "missing_page",
+    "text": "Open the slide about project costs.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-63",
+    "locale": "en",
+    "category": "missing_page",
+    "text": "Show me the page with the schedule.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-64",
+    "locale": "en",
+    "category": "repeated_movement",
+    "text": "Please move forward two slides.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-65",
+    "locale": "en",
+    "category": "repeated_movement",
+    "text": "Go back three pages.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-66",
+    "locale": "en",
+    "category": "mixed_intents",
+    "text": "Go to page twelve and advance again.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-67",
+    "locale": "en",
+    "category": "mixed_intents",
+    "text": "Open slide four, then show slide ten.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-68",
+    "locale": "en",
+    "category": "mixed_intents",
+    "text": "Take us to page seven and go back one slide.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-69",
+    "locale": "en",
+    "category": "question",
+    "text": "Which page did we show first?",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-70",
+    "locale": "en",
+    "category": "different_action",
+    "text": "Could you make the slides bigger?",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-71",
+    "locale": "en",
+    "category": "different_action",
+    "text": "Can you stop the presentation?",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "en-72",
+    "locale": "en",
+    "category": "short_noise",
+    "text": "Um, right.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-01",
+    "locale": "ko",
+    "category": "indirect",
+    "text": "다음 장을 볼 수 있을까요?",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-02",
+    "locale": "ko",
+    "category": "direct",
+    "text": "한 장 앞으로 넘겨 주세요.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-03",
+    "locale": "ko",
+    "category": "natural",
+    "text": "이제 다음 슬라이드로 넘어가죠.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-04",
+    "locale": "ko",
+    "category": "natural",
+    "text": "아까 장으로 다시 한 장만 돌아갈까요?",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-05",
+    "locale": "ko",
+    "category": "direct",
+    "text": "이전 슬라이드로 돌아가 주세요.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-06",
+    "locale": "ko",
+    "category": "natural",
+    "text": "한 장만 뒤로 가 주세요.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-07",
+    "locale": "ko",
+    "category": "direct",
+    "text": "12쪽을 화면에 띄워 주세요.",
+    "expected_action": "GOTO",
+    "expected_page": 12,
+    "page_count": 30
+  },
+  {
+    "id": "ko-08",
+    "locale": "ko",
+    "category": "indirect",
+    "text": "일곱 번째 슬라이드를 다시 볼 수 있을까요?",
+    "expected_action": "GOTO",
+    "expected_page": 7,
+    "page_count": 30
+  },
+  {
+    "id": "ko-09",
+    "locale": "ko",
+    "category": "natural",
+    "text": "발표 자료의 첫 장으로 가죠.",
+    "expected_action": "GOTO",
+    "expected_page": 1,
+    "page_count": 30
+  },
+  {
+    "id": "ko-10",
+    "locale": "ko",
+    "category": "self_correction",
+    "text": "8쪽으로 가 주세요. 아니, 9쪽이요.",
+    "expected_action": "GOTO",
+    "expected_page": 9,
+    "page_count": 30
+  },
+  {
+    "id": "ko-11",
+    "locale": "ko",
+    "category": "natural",
+    "text": "맨 마지막 슬라이드를 보여 주세요.",
+    "expected_action": "GOTO",
+    "expected_page": 30,
+    "page_count": 30
+  },
+  {
+    "id": "ko-12",
+    "locale": "ko",
+    "category": "commentary",
+    "text": "12쪽은 조금 이따가 설명할게요.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-13",
+    "locale": "ko",
+    "category": "commentary",
+    "text": "다음 장에 데이터가 나옵니다.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-14",
+    "locale": "ko",
+    "category": "negation",
+    "text": "아직 다음 장으로 넘기지 말아 주세요.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-15",
+    "locale": "ko",
+    "category": "negation",
+    "text": "7쪽은 열지 마세요.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-16",
+    "locale": "ko",
+    "category": "alternatives",
+    "text": "12쪽이나 14쪽 중 아무 데나 가 주세요.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-17",
+    "locale": "ko",
+    "category": "mixed_intents",
+    "text": "2쪽을 연 다음 5쪽으로 가 주세요.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-18",
+    "locale": "ko",
+    "category": "repeated_movement",
+    "text": "두 장 뒤로 가 주세요.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-19",
+    "locale": "ko",
+    "category": "bounds",
+    "text": "31쪽으로 넘어가 주세요.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  },
+  {
+    "id": "ko-20",
+    "locale": "ko",
+    "category": "missing_page",
+    "text": "아까 그 화면으로 돌아가 주세요.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30
+  }
+]

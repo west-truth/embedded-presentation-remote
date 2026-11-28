@@ -1,0 +1,200 @@
+[
+  {
+    "id": "pi-vosk-01",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Right, shall we see the slide that follows this one?",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-01.wav",
+    "voice": "Zira"
+  },
+  {
+    "id": "pi-vosk-02",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Put up the next page of the deck for us, please.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-02.wav",
+    "voice": "David"
+  },
+  {
+    "id": "pi-vosk-03",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "One slide forward now, thanks.",
+    "expected_action": "NEXT",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-03.wav",
+    "voice": "Zira"
+  },
+  {
+    "id": "pi-vosk-04",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Could we look again at the slide directly before this?",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-04.wav",
+    "voice": "David"
+  },
+  {
+    "id": "pi-vosk-05",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Back up a single slide for me.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-05.wav",
+    "voice": "Zira"
+  },
+  {
+    "id": "pi-vosk-06",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "I want to go back to the previous slide now.",
+    "expected_action": "PREVIOUS",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-06.wav",
+    "voice": "David"
+  },
+  {
+    "id": "pi-vosk-07",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Bring slide twelve onto the screen for the audience.",
+    "expected_action": "GOTO",
+    "expected_page": 12,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-07.wav",
+    "voice": "Zira"
+  },
+  {
+    "id": "pi-vosk-08",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Would you open page nine for the class?",
+    "expected_action": "GOTO",
+    "expected_page": 9,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-08.wav",
+    "voice": "David"
+  },
+  {
+    "id": "pi-vosk-09",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Let's go straight to slide twenty eight.",
+    "expected_action": "GOTO",
+    "expected_page": 28,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-09.wav",
+    "voice": "Zira"
+  },
+  {
+    "id": "pi-vosk-10",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "We put the data on page twelve, if you're taking notes.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-10.wav",
+    "voice": "David"
+  },
+  {
+    "id": "pi-vosk-11",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "The chart on the following slide goes into more detail.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-11.wav",
+    "voice": "Zira"
+  },
+  {
+    "id": "pi-vosk-12",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Don't bring up page nine yet, I am explaining this one.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-12.wav",
+    "voice": "David"
+  },
+  {
+    "id": "pi-vosk-13",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "After lunch we can go back to the previous slide.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-13.wav",
+    "voice": "Zira"
+  },
+  {
+    "id": "pi-vosk-14",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Please stay on this page while I finish the sentence.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-14.wav",
+    "voice": "David"
+  },
+  {
+    "id": "pi-vosk-15",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Would you go ahead two slides to save time?",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-15.wav",
+    "voice": "Zira"
+  },
+  {
+    "id": "pi-vosk-16",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "I forgot whether the example is on page twelve or thirteen.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-16.wav",
+    "voice": "David"
+  },
+  {
+    "id": "pi-vosk-17",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Show page twenty eight and then go back one slide.",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-17.wav",
+    "voice": "Zira"
+  },
+  {
+    "id": "pi-vosk-18",
+    "locale": "en",
+    "category": "vosk_pi_sapi",
+    "text": "Can you make this slide larger for the people in back?",
+    "expected_action": "NONE",
+    "expected_page": null,
+    "page_count": 30,
+    "wav": "wav/pi-vosk-18.wav",
+    "voice": "David"
+  }
+]

@@ -1,0 +1,37 @@
+# Local credentials
+/openrouter api.txt
+.env
+.env.*
+!.env.example
+*.key
+*credentials*.json
+
+# Dependencies, models, build products and recordings
+**/__pycache__/
+*.py[cod]
+**/.venv/
+**/venv/
+**/node_modules/
+**/model/
+*.onnx
+*.bin
+*.pt
+*.pth
+*.o
+*.ko
+*.so
+*.a
+*.wav
+*.mp3
+*.mp4
+*.ogg
+*.zip
+*.tar
+*.tar.gz
+*.tar.xz
+
+# Separate course material, generated slides and old full backups
+/cross-compile/
+/labs/
+/발표자료/
+/보관본/

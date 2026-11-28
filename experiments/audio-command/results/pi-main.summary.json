@@ -1,0 +1,102 @@
+{
+  "status": "completed_before_stop_check",
+  "reason": "User rejected latency above 1 second. The original run had already flushed all 108 trials when stop was checked; follow-up tests cancelled.",
+  "measurement_host": "Raspberry Pi 4B",
+  "planned_scored_trials": 108,
+  "completed_scored_trials": 108,
+  "results": {
+    "decisions": {
+      "trials": 54,
+      "unique_audio": 54,
+      "exact": 23,
+      "errors": 4,
+      "false_activation": 10,
+      "p50_ms": 1091.325,
+      "p95_ms": 1859.01,
+      "categories": {
+        "context": {
+          "n": 4,
+          "exact": 2
+        },
+        "page": {
+          "n": 32,
+          "exact": 15
+        },
+        "timer": {
+          "n": 18,
+          "exact": 6
+        }
+      },
+      "failed_ids": [
+        "context-01",
+        "context-04",
+        "page-ko-wav-02",
+        "page-ko-wav-03",
+        "page-ko-wav-04",
+        "page-ko-wav-08",
+        "page-new-01",
+        "page-new-07",
+        "page-new-08",
+        "page-new-09",
+        "page-new-10",
+        "page-new-11",
+        "page-new-14",
+        "page-new-17",
+        "page-new-18",
+        "page-new-20",
+        "page-new-21",
+        "page-new-23",
+        "page-new-24",
+        "timer-01",
+        "timer-02",
+        "timer-03",
+        "timer-04",
+        "timer-06",
+        "timer-07",
+        "timer-08",
+        "timer-13",
+        "timer-15",
+        "timer-16",
+        "timer-17",
+        "timer-18"
+      ]
+    },
+    "flash": {
+      "trials": 54,
+      "unique_audio": 54,
+      "exact": 42,
+      "errors": 3,
+      "false_activation": 7,
+      "p50_ms": 1730.89,
+      "p95_ms": 2220.52,
+      "categories": {
+        "context": {
+          "n": 4,
+          "exact": 2
+        },
+        "page": {
+          "n": 32,
+          "exact": 27
+        },
+        "timer": {
+          "n": 18,
+          "exact": 13
+        }
+      },
+      "failed_ids": [
+        "context-01",
+        "context-04",
+        "page-ko-wav-07",
+        "page-new-17",
+        "page-new-20",
+        "page-new-21",
+        "page-new-23",
+        "timer-04",
+        "timer-13",
+        "timer-15",
+        "timer-17",
+        "timer-18"
+      ]
+    }
+  }
+}

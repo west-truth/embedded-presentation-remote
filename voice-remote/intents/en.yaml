@@ -1,0 +1,9 @@
+language: en
+expansion_rules:
+  action: "(go [back] to|jump [back] to|turn to|move to|switch to|open|show [me]|take me to)"
+intents:
+  GoToPage:
+    data:
+      - sentences:
+          - "[(can|could|would) you] [please] <action> [the] (page|slide) [number] {page_number:page} [please]"
+          - "[please] (page|slide) [number] {page_number:page} [please]"

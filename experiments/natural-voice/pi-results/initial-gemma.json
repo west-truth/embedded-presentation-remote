@@ -1,0 +1,162 @@
+[
+  {
+    "id": "wav-01",
+    "action": "NEXT",
+    "page": null,
+    "pdf_page": 16,
+    "ms": 1695,
+    "correct": true
+  },
+  {
+    "id": "wav-02",
+    "action": "NEXT",
+    "page": null,
+    "pdf_page": 16,
+    "ms": 1401,
+    "correct": true
+  },
+  {
+    "id": "wav-03",
+    "action": "NEXT",
+    "page": null,
+    "pdf_page": 16,
+    "ms": 1720,
+    "correct": true
+  },
+  {
+    "id": "wav-04",
+    "action": "NEXT",
+    "page": null,
+    "pdf_page": 16,
+    "ms": 1515,
+    "correct": true
+  },
+  {
+    "id": "wav-05",
+    "action": "PREVIOUS",
+    "page": null,
+    "pdf_page": 14,
+    "ms": 1392,
+    "correct": true
+  },
+  {
+    "id": "wav-06",
+    "action": "PREVIOUS",
+    "page": null,
+    "pdf_page": 14,
+    "ms": 2042,
+    "correct": true
+  },
+  {
+    "id": "wav-07",
+    "action": "PREVIOUS",
+    "page": null,
+    "pdf_page": 14,
+    "ms": 1570,
+    "correct": true
+  },
+  {
+    "id": "wav-08",
+    "action": "PREVIOUS",
+    "page": null,
+    "pdf_page": 14,
+    "ms": 1462,
+    "correct": true
+  },
+  {
+    "id": "wav-09",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1426,
+    "correct": false
+  },
+  {
+    "id": "wav-10",
+    "action": "GOTO",
+    "page": 12,
+    "pdf_page": 12,
+    "ms": 1533,
+    "correct": true
+  },
+  {
+    "id": "wav-11",
+    "action": "GOTO",
+    "page": 18,
+    "pdf_page": 18,
+    "ms": 1566,
+    "correct": true
+  },
+  {
+    "id": "wav-12",
+    "action": "GOTO",
+    "page": 26,
+    "pdf_page": 26,
+    "ms": 1565,
+    "correct": true
+  },
+  {
+    "id": "wav-13",
+    "action": "GOTO",
+    "page": 30,
+    "pdf_page": 30,
+    "ms": 1748,
+    "correct": true
+  },
+  {
+    "id": "wav-14",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1702,
+    "correct": true
+  },
+  {
+    "id": "wav-15",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1615,
+    "correct": true
+  },
+  {
+    "id": "wav-16",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1641,
+    "correct": true
+  },
+  {
+    "id": "wav-17",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1592,
+    "correct": true
+  },
+  {
+    "id": "wav-18",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1586,
+    "correct": true
+  },
+  {
+    "id": "wav-19",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1328,
+    "correct": true
+  },
+  {
+    "id": "wav-20",
+    "action": "NONE",
+    "page": null,
+    "pdf_page": 15,
+    "ms": 1873,
+    "correct": true
+  }
+]

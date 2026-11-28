@@ -1,0 +1,5 @@
+sherpa-onnx==2.0.3
+numpy>=1.26
+hassil==3.13.0
+vosk==0.3.45
+evdev>=1.9,<2; sys_platform == "linux"
