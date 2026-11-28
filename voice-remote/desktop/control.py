@@ -101,7 +101,7 @@ class TestWindow(Gtk.ApplicationWindow):
         for option, (label, _, _, _) in VOICE_OPTIONS.items():
             if option.startswith("local-") == local_only:
                 self.language.append(option, label)
-        self.language.set_active_id("local-en" if local_only else "gemini-ko")
+        self.language.set_active_id("local-en" if local_only else os.environ.get("VOICE_REMOTE_MODE", "gemini-ko"))
         language_row.pack_start(self.language, False, False, 0)
         panel.pack_start(language_row, False, False, 0)
         pdf_row = Gtk.Box(spacing=10)

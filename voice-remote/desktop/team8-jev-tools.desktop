@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Jev Voice Test
+Name[ko]=Jev 음성 테스트
+Comment=Test presentation controls and timer with your voice
+Comment[ko]=버튼과 USB 마이크로 발표 조작 및 타이머 테스트
+Exec=/usr/bin/env GDK_BACKEND=x11 VOICE_REMOTE_MODE=jev-tools-ko /usr/bin/python3 /home/team8/.cache/text-jev-codex-20261128/voice-remote/desktop/control.py
+Icon=audio-input-microphone
+Terminal=false
+Categories=Utility;
