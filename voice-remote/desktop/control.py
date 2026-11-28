@@ -105,7 +105,7 @@ class TestWindow(Gtk.ApplicationWindow):
         language_row.pack_start(self.language, False, False, 0)
         panel.pack_start(language_row, False, False, 0)
         pdf_row = Gtk.Box(spacing=10)
-        pdf_row.pack_start(Gtk.Label(label="발표 PDF" if local_only else "Gemini 발표 PDF", xalign=0), False, False, 0)
+        pdf_row.pack_start(Gtk.Label(label="발표 PDF", xalign=0), False, False, 0)
         self.pdf = Gtk.FileChooserButton(title="발표 PDF 선택", action=Gtk.FileChooserAction.OPEN)
         only_pdf = Gtk.FileFilter()
         only_pdf.set_name("PDF")
@@ -151,7 +151,8 @@ class TestWindow(Gtk.ApplicationWindow):
         self.page_button.set_sensitive(not self.busy and not self.voice_on)
         self.voice_button.set_sensitive(not self.busy)
         self.language.set_sensitive(not self.busy and not self.voice_on)
-        self.pdf.set_sensitive((self.local_only or self.language.get_active_id().startswith("gemini-"))
+        self.pdf.set_sensitive((self.local_only or self.language.get_active_id().startswith("gemini-")
+                                or self.language.get_active_id() == "jev-tools-ko")
                                and not self.busy and not self.voice_on)
         self.voice_button.set_label("음성 테스트 종료" if self.voice_on else "음성 테스트 시작")
 
@@ -248,7 +249,7 @@ class TestWindow(Gtk.ApplicationWindow):
         self.update_buttons()
         option = self.language.get_active_id()
         self.report(f"{VOICE_OPTIONS[option][0]} 테스트를 시작합니다.", "PDF와 음성 모델을 여는 중")
-        pdf = Path(self.pdf.get_filename() or TEST_PDF) if self.local_only or option.startswith("gemini-") else TEST_PDF
+        pdf = Path(self.pdf.get_filename() or TEST_PDF) if self.local_only or option.startswith("gemini-") or option == "jev-tools-ko" else TEST_PDF
         self.voice_thread = threading.Thread(target=self.run_voice, args=(option, pdf))
         self.voice_thread.start()
 
@@ -264,9 +265,10 @@ class TestWindow(Gtk.ApplicationWindow):
                     raise RuntimeError("선택한 PDF의 쪽수를 읽지 못했습니다.")
                 child_env.update(VOICE_PDF_PATH=str(pdf), VOICE_PAGE_COUNT=str(pages))
                 GLib.idle_add(self.report, f"{pdf.name} · 1~{pages}쪽. 예: twelve, one two, next, previous")
-            elif self.local_only or option.startswith("gemini-"):
+            elif self.local_only or option.startswith("gemini-") or option == "jev-tools-ko":
                 flags = [*flags, "--pdf", str(pdf)]
                 info = ("이 Pi에서 제목과 별칭을 찾습니다." if self.local_only else
+                        "Pi에서 받아쓴 명령을 Jev가 한 번 판단합니다." if option == "jev-tools-ko" else
                         "Gemini가 원음으로 도구를 선택합니다. 자료 찾기와 시간 설정만 도구별로 한 번 더 판단합니다.")
                 GLib.idle_add(self.report, f"발표 자료: {pdf.name}. {info}")
             if not self.stop_requested.is_set():
@@ -281,6 +283,10 @@ class TestWindow(Gtk.ApplicationWindow):
                         self.stop_voice()
                     before = None
                     for line in process.stdout:
+                        log_path = Path.home() / ".cache/voice-remote/last-voice.log"
+                        log_path.parent.mkdir(parents=True, exist_ok=True)
+                        with log_path.open("a", encoding="utf-8") as saved_log:
+                            saved_log.write(line)
                         status = None
                         if "Ready." in line:
                             status = f"버튼을 누르고 LED가 켜지면 ‘{example}’라고 말한 뒤 떼세요."
@@ -323,6 +329,7 @@ class TestWindow(Gtk.ApplicationWindow):
                                               "pause_timer": "타이머 일시정지", "reset_timer": "타이머 초기화",
                                               "timer_status": "남은 시간 표시"}.get(action, action)
                                 status += f" ({result['after_release_ms'] / 1000:.2f}초)"
+                            line = status
                         elif line.startswith("ToolError "):
                             status = line[len("ToolError "):].strip()
                         elif "판단 실패" in line:
