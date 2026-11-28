@@ -1,4 +1,4 @@
-"""Route commands with Jev and use Flash-Lite for slide content search."""
+"""Route STT text through a decision model and use Flash-Lite for content search."""
 import http.client
 import json
 import logging
@@ -9,7 +9,7 @@ import time
 from flash_audio import FlashAudioClient
 from slide_search import SlideIndex
 from text_candidates import extract_candidates
-from voice_tools import Command, PAGE_ACTIONS, VoiceTools, audio_input, choice
+from voice_tools import Command, DecisionsClient, PAGE_ACTIONS, VoiceTools, audio_input, choice
 
 ACTIONS = {
     "next_slide": "다음 슬라이드 한 장, 앞으로 한 장",
@@ -91,6 +91,21 @@ class JevClient:
         self.connection.close()
 
 
+class GeminiTextClient:
+    def __init__(self):
+        # Jev records confidence without using it as an execution threshold.
+        self.transport = DecisionsClient(min_confidence=None)
+        self.calls = self.transport.calls
+
+    def ask(self, state, questions):
+        media = {"type": "text", "text": json.dumps(state, ensure_ascii=False)}
+        result = self.transport.ask("text_gemini_decisions", media, None, questions)
+        return {name: {"choice": selected} for name, selected in result.items()}
+
+    def close(self):
+        self.transport.close()
+
+
 class TextVoiceTools(VoiceTools):
     def __init__(self, presentation, timer, recognizer=None, client=None, search_client=None):
         super().__init__(presentation, timer, client or JevClient())
@@ -124,7 +139,7 @@ class TextVoiceTools(VoiceTools):
         def selected(name):
             answer = answers.get(name, {}).get('choice')
             if answer not in questions[name]['criteria']:
-                raise ValueError(f"Jev {name}: 잘못된 선택 응답")
+                raise ValueError(f"{name}: 잘못된 선택 응답")
             return answer
 
         action = selected('action')

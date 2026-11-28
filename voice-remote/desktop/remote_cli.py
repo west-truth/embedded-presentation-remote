@@ -36,16 +36,18 @@ def launch(run_remote):
     modes.add_argument("--digits", action="store_true")
     modes.add_argument("--slide-commands", action="store_true", help="영어 숫자, next, previous")
     modes.add_argument("--local", action="store_true", help="Pi에서 한국어 명령과 발표 제목 찾기")
-    modes.add_argument("--natural", choices=("kev", "gemma", "gemini", "gemini-text", "flash-lite", "jev", "jev-tools"),
+    modes.add_argument("--natural", choices=("kev", "gemma", "gemini", "gemini-text", "flash-lite", "jev",
+                                           "jev-tools", "gemini-decisions-tools"),
                        nargs="?", const="gemini",
-                       help="gemini: 원음 Decisions, flash-lite: Gemini 3.5 Flash-Lite 원음, jev-tools: 한국어 STT+Jev")
+                       help="gemini: 원음 Decisions, flash-lite: 원음 Flash-Lite, jev-tools: STT+Jev, "
+                            "gemini-decisions-tools: STT+Gemini Decisions")
     parser.add_argument("--pdf", type=Path, help="MuPDF에서 사용할 발표 자료")
     parser.add_argument("--stream", action="store_true")
     parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--threads", type=int)
     parser.add_argument("--alsa-device", default="plughw:CARD=Device,DEV=0")
     parser.add_argument("--decision-min-confidence", type=float, default=0.8,
-                        help="Gemini 실행 신뢰도 기준 (기본 0.8, 정확도 보장 아님)")
+                        help="Gemini 원음 Decisions 모드의 실행 신뢰도 기준 (기본 0.8)")
     checks = parser.add_mutually_exclusive_group()
     checks.add_argument("--parse")
     checks.add_argument("--send-page", type=int)
@@ -61,9 +63,10 @@ def launch(run_remote):
     if not 0 <= args.decision_min_confidence <= 1:
         parser.error("--decision-min-confidence는 0~1이어야 합니다.")
     args.voice_tools = None
-    if args.natural == "jev-tools" and (args.language != "ko" or args.stream):
-        parser.error("jev-tools는 한국어 버튼 녹음 모드입니다.")
-    if args.local or args.natural in ("gemini", "gemini-text", "flash-lite", "jev-tools"):
+    text_tools = args.natural in ("jev-tools", "gemini-decisions-tools")
+    if text_tools and (args.language != "ko" or args.stream):
+        parser.error(f"{args.natural}는 한국어 버튼 녹음 모드입니다.")
+    if args.local or text_tools or args.natural in ("gemini", "gemini-text", "flash-lite"):
         if args.local and args.language != "ko":
             parser.error("로컬 명령은 --language ko를 사용하세요.")
         try:
@@ -79,13 +82,14 @@ def launch(run_remote):
                 from timer_bridge import runtime_timer
                 from voice_tools import DecisionsClient, VoiceTools
                 presentation_type = Presentation
-                if args.natural == "jev-tools":
+                if text_tools:
                     from slide_search import SearchablePresentation
                     presentation_type = SearchablePresentation
                 args.presentation = open_presentation(args.pdf, presentation_type)
-                if args.natural == "jev-tools":
-                    from text_decisions import TextVoiceTools
-                    args.voice_tools = TextVoiceTools(args.presentation, runtime_timer())
+                if text_tools:
+                    from text_decisions import GeminiTextClient, TextVoiceTools
+                    client = GeminiTextClient() if args.natural == "gemini-decisions-tools" else None
+                    args.voice_tools = TextVoiceTools(args.presentation, runtime_timer(), client=client)
                 elif args.natural == "flash-lite":
                     from flash_audio import FlashVoiceTools
                     args.voice_tools = FlashVoiceTools(args.presentation, runtime_timer())
@@ -111,7 +115,7 @@ def launch(run_remote):
         parser.error("Use --language en --natural MODEL with --stream")
     if args.voice_tools is not None:
         try:
-            if args.natural == "jev-tools" and args.parse is None and args.send_page is None:
+            if text_tools and args.parse is None and args.send_page is None:
                 args.voice_tools.recognizer = SpeechRecognizer(args.model_dir, args.threads, language="ko", use_itn=True)
             if args.parse is not None or args.recognize_wav is not None:
                 command = (args.voice_tools.decide_text(args.parse) if args.parse is not None

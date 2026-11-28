@@ -53,7 +53,7 @@ class DecisionRejected(ValueError):
 
 class DecisionsClient:
     def __init__(self, key=None, timeout=5, min_confidence=0.8):
-        if not 0 <= min_confidence <= 1:
+        if min_confidence is not None and not 0 <= min_confidence <= 1:
             raise ValueError("판단 신뢰도 기준은 0~1이어야 합니다.")
         self.key = key or os.environ.get("GEMINI_API_KEY") or (Path.home() / ".config/voice-remote/gemini.key").read_text(encoding="utf-8-sig").strip()
         self.timeout = timeout
@@ -90,6 +90,8 @@ class DecisionsClient:
             self.calls.append({"stage": stage, "ms": ms, "choices": result,
                                "confidence": {n: answers[n].get("confidence") for n in questions}})
             logging.info("Decisions %s → %s (%d ms)", stage, result, ms)
+            if self.min_confidence is None:
+                return result
             # This suppresses uncertain actions; it does not repair recognition.
             for name, selected in result.items():
                 if selected in ("none", "invalid", "unknown"):
