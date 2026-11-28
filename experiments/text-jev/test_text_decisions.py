@@ -1,7 +1,11 @@
+import base64
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock
+import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'voice-remote'))
 from text_candidates import extract_candidates
@@ -49,6 +53,34 @@ class TextTests(unittest.TestCase):
         keys = []
         service.execute(service.decide_text('열2번째 보여 줘'), SimpleNamespace(send_command=lambda key: keys.append(key)))
         self.assertEqual(keys, [12])
+
+    def test_only_content_search_sends_wav_and_shortlist_to_second_model(self):
+        slides = {page: '측정 결과와 장치 구성' for page in range(1, 21)}
+        slides[8] = 'USB 마이크 클리핑 그래프\n마이크 이득에 따른 입력 변화'
+        jev = Mock(calls=[])
+        flash = Mock(calls=[])
+        flash.choose_slide.return_value = 8
+        presentation = SimpleNamespace(slides=slides, observe=lambda: (1, []))
+        recognizer = SimpleNamespace(recognize=lambda path: '마이 크 클리핑 그래프 나온 쪽 보여 줘')
+        service = TextVoiceTools(presentation, PresentationTimer(), recognizer, jev, flash)
+
+        jev.ask.return_value = {'action': {'choice': 'next_slide'}}
+        self.assertEqual(service.decide_text('다음 장').action, 'next_slide')
+        flash.choose_slide.assert_not_called()
+
+        jev.ask.return_value = {'action': {'choice': 'find_slide_by_content'}}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'command.wav'
+            with wave.open(str(path), 'wb') as wav:
+                wav.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
+                wav.writeframes(b'\x00\x04' * 4000)
+            command = service.decide(path)
+            audio, candidates = flash.choose_slide.call_args.args
+            self.assertEqual(base64.b64decode(audio['data']), path.read_bytes())
+        self.assertEqual((command.action, command.value), ('go_to_page', 8))
+        self.assertIn(8, candidates)
+        self.assertLessEqual(len(candidates), 5)
+        self.assertNotIn('slides', jev.ask.call_args.args[0])
 
 
 if __name__ == '__main__':

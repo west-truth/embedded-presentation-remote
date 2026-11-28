@@ -16,16 +16,18 @@ def page_texts(pdf):
     return pages
 
 
-def read_slides(pdf):
+def read_slides(pdf, excerpt_chars=220):
     pages = page_texts(pdf)
-    slides = {i: " ".join(page.split())[:220] for i, page in enumerate(pages, 1)}
+    slides = {i: (page.strip() if excerpt_chars is None else " ".join(page.split())[:excerpt_chars])
+              for i, page in enumerate(pages, 1)}
     notes = pdf.with_suffix(pdf.suffix + ".notes.txt")
     if notes.is_file():
         for line in notes.read_text(encoding="utf-8-sig").splitlines():
             match = re.fullmatch(r"(\d+)\s+(.+)", line.strip())
             if match and int(match[1]) in slides:
                 page = int(match[1])
-                slides[page] = match[2][:180] + " " + slides[page]
+                separator = "\n" if excerpt_chars is None else " "
+                slides[page] = match[2][:180] + separator + slides[page]
     return slides
 
 

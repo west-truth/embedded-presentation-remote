@@ -17,15 +17,22 @@ def slide_names(pdf):
     for number, text in enumerate(page_texts(pdf), 1):
         title = next((line.strip() for line in text.splitlines() if line.strip()), "")
         names[number] = [title] if title else []
+    for page, aliases in slide_aliases(pdf, len(names)).items():
+        names[page].extend(aliases)
+    return names
 
+
+def slide_aliases(pdf, page_count):
     # 예: 발표.pdf.commands.txt 에 "4 회로도 | 버튼 배선"을 한 줄로 적는다.
+    aliases = {}
     commands = pdf.with_suffix(pdf.suffix + ".commands.txt")
     if commands.is_file():
         for line in commands.read_text(encoding="utf-8-sig").splitlines():
             fields = line.strip().split(maxsplit=1)
-            if len(fields) == 2 and fields[0].isdecimal() and int(fields[0]) in names:
-                names[int(fields[0])].extend(name.strip() for name in fields[1].split("|") if name.strip())
-    return names
+            if len(fields) == 2 and fields[0].isdecimal() and 1 <= int(fields[0]) <= page_count:
+                aliases.setdefault(int(fields[0]), []).extend(
+                    name.strip() for name in fields[1].split("|") if name.strip())
+    return aliases
 
 
 def choose(text, names, history):

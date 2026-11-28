@@ -57,7 +57,43 @@ class FlashAudioClient:
         self.calls = []
 
     def ask(self, media):
-        parts = [{"text": RULES}]
+        result, call = self._generate(media, RULES, SCHEMA, "flash_audio")
+        action, value = result.get("action"), result.get("value")
+        if not isinstance(action, str) or action not in ACTIONS or "value" not in result:
+            raise ValueError("Gemini Flash-Lite 명령 응답을 읽지 못했습니다.")
+        call.update(action=action, value=value)
+        return action, value
+
+    def choose_slide(self, media, candidates):
+        self.calls.clear()
+        options = {f"p{page}": page for page in candidates}
+        excerpts = {key: candidates[page] for key, page in options.items()}
+        prompt = (
+            "발표자의 요청을 듣고, 아래 후보 중 요청한 내용이 나오는 슬라이드를 찾아 주세요. "
+            "발음이 흐리거나 표현이 조금 달라도 주제와 문맥을 참고해 주세요. "
+            "후보에는 슬라이드 글과 메모가 들어 있어요. 해당 쪽이 보이지 않거나 지금 이동할 요청이 아니면 none을 골라 주세요. "
+            "heard에는 이해한 요청을 자연스러운 한국어로 짧게 적어 주세요.\n"
+            "슬라이드 후보입니다.\n" + json.dumps(excerpts, ensure_ascii=False)
+        )
+        schema = {
+            "type": "object",
+            "properties": {
+                "heard": SCHEMA["properties"]["heard"],
+                "candidate": {"type": "string", "enum": [*options, "none"]},
+            },
+            "required": ["heard", "candidate"],
+            "additionalProperties": False,
+        }
+        result, call = self._generate(media, prompt, schema, "flash_slide_search")
+        selected = result.get("candidate")
+        if selected != "none" and (not isinstance(selected, str) or selected not in options):
+            raise ValueError("Flash-Lite가 후보 목록에서 페이지를 고르지 못했습니다.")
+        page = options.get(selected)
+        call.update(candidates=list(candidates), page=page)
+        return page
+
+    def _generate(self, media, prompt, schema, stage):
+        parts = [{"text": prompt}]
         if media["type"] == "audio":
             parts.append({"inlineData": {"mimeType": media["mime_type"], "data": media["data"]}})
         else:  # Explicit CLI --parse diagnostics.
@@ -67,7 +103,7 @@ class FlashAudioClient:
             "generationConfig": {
                 "temperature": 0, "maxOutputTokens": 128,
                 "thinkingConfig": {"thinkingLevel": "minimal"},
-                "responseMimeType": "application/json", "responseJsonSchema": SCHEMA,
+                "responseMimeType": "application/json", "responseJsonSchema": schema,
             },
         }
         started = time.perf_counter()
@@ -81,7 +117,7 @@ class FlashAudioClient:
             self.close()
             raise ConnectionError("Gemini Flash-Lite에 연결하지 못했습니다.") from error
         elapsed = round((time.perf_counter() - started) * 1000)
-        call = {"stage": "flash_audio", "model": MODEL, "ms": elapsed, "http_status": response.status}
+        call = {"stage": stage, "model": MODEL, "ms": elapsed, "http_status": response.status}
         self.calls.append(call)
         if response.status != 200:
             raise ConnectionError(f"Gemini Flash-Lite HTTP {response.status}")
@@ -92,16 +128,15 @@ class FlashAudioClient:
                 raise ValueError("응답 미완료")
             result = json.loads("".join(part.get("text", "") for part in candidate["content"]["parts"]
                                         if not part.get("thought")))
-            action, value = result["action"], result["value"]
-            if action not in ACTIONS:
-                raise ValueError("지원하지 않는 동작")
+            if not isinstance(result, dict):
+                raise ValueError("잘못된 응답 형식")
         except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
             raise ValueError("Gemini Flash-Lite 명령 응답을 읽지 못했습니다.") from error
         heard = result.get("heard", "")
-        call.update(model=reply.get("modelVersion", MODEL), action=action, value=value, heard=heard)
+        call.update(model=reply.get("modelVersion", MODEL), heard=heard)
         if media["type"] == "audio":
             logging.info("Flash-Lite가 들은 말: %r", heard)
-        return action, value
+        return result, call
 
     def close(self):
         self.connection.close()

@@ -78,7 +78,11 @@ def launch(run_remote):
                 from presentation import Presentation, open_presentation
                 from timer_bridge import runtime_timer
                 from voice_tools import DecisionsClient, VoiceTools
-                args.presentation = open_presentation(args.pdf, Presentation)
+                presentation_type = Presentation
+                if args.natural == "jev-tools":
+                    from slide_search import SearchablePresentation
+                    presentation_type = SearchablePresentation
+                args.presentation = open_presentation(args.pdf, presentation_type)
                 if args.natural == "jev-tools":
                     from text_decisions import TextVoiceTools
                     args.voice_tools = TextVoiceTools(args.presentation, runtime_timer())

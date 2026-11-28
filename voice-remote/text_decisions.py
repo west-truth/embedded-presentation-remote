@@ -1,4 +1,4 @@
-"""One text Jev request, then the existing presentation/timer executor."""
+"""Route commands with Jev and use Flash-Lite for slide content search."""
 import http.client
 import json
 import logging
@@ -6,8 +6,10 @@ import os
 from pathlib import Path
 import time
 
+from flash_audio import FlashAudioClient
+from slide_search import SlideIndex
 from text_candidates import extract_candidates
-from voice_tools import Command, PAGE_ACTIONS, VoiceTools, choice
+from voice_tools import Command, PAGE_ACTIONS, VoiceTools, audio_input, choice
 
 ACTIONS = {
     "next_slide": "다음 슬라이드 한 장, 앞으로 한 장",
@@ -15,12 +17,13 @@ ACTIONS = {
     "first_slide": "첫 슬라이드", "last_slide": "마지막 슬라이드",
     "fullscreen": "전체화면 전환", "zoom_in": "화면 확대", "zoom_out": "화면 축소",
     "go_to_page": "번호로 지정한 슬라이드 이동",
+    "find_slide_by_content": "번호 대신 주제, 제목, 본문, 그림 등의 단서로 슬라이드 찾기",
     "set_timer": "시간을 지정해 타이머 설정하고 대기",
     "set_start_timer": "시간을 지정해 타이머 설정하고 바로 시작",
     "start_timer": "시간을 새로 지정하지 않고 타이머 시작 또는 재개",
     "pause_timer": "타이머 잠깐 멈춤", "timer_status": "타이머 남은 시간 조회",
     "reset_timer": "타이머 초기화 또는 종료",
-    "none": "설명, 금지, 나중의 요청, 내용 검색, 지원하지 않는 요청",
+    "none": "설명, 금지, 나중의 요청, 지원하지 않는 요청",
 }
 RULES = (
     "request는 한국어 음성을 받아쓴 현재 사용자 요청이다. 띄어쓰기와 동사 인식 오류를 감안해 의도를 판단한다. "
@@ -28,7 +31,8 @@ RULES = (
     "'다음 장 띄워 줘'는 next_slide, '넘겨 줄 수 있어?'도 조작 요청이다. "
     "'12쪽에 그래프가 있어요'는 설명으로 none. '아직 넘기지 마'와 '나중에 다음 장 가자'도 none. "
     "'2분 맞추고 바로 시작'은 하나의 set_start_timer다. '타이머 잠깐 멈춰'는 pause_timer다. "
-    "독립적인 여러 동작을 함께 요구하면 none. 주제·내용으로 페이지 찾기는 지원하지 않는다. "
+    "독립적인 여러 동작을 함께 요구하면 none. "
+    "'USB 마이크 배선 그림이 있는 쪽 보여 줘'처럼 내용이 목적지면 find_slide_by_content다. "
     "번호로 목적지를 지정하면 go_to_page다. '두 번째 페이지'는 2쪽 이동이며 next_slide가 아니다. "
     "'앞으로 두 장'처럼 여러 장 상대 이동은 지원하지 않아 none이다. "
     "'다음 장에서 예산을 설명하겠습니다'는 설명이고 none이다. "
@@ -88,10 +92,12 @@ class JevClient:
 
 
 class TextVoiceTools(VoiceTools):
-    def __init__(self, presentation, timer, recognizer=None, client=None):
+    def __init__(self, presentation, timer, recognizer=None, client=None, search_client=None):
         super().__init__(presentation, timer, client or JevClient())
         self.recognizer = recognizer
         self.trace = {}
+        self.slide_index = SlideIndex(presentation.slides)
+        self.search_client = search_client
 
     def decide(self, path):
         if self.recognizer is None:
@@ -100,11 +106,11 @@ class TextVoiceTools(VoiceTools):
         text = self.recognizer.recognize(path)
         logging.info("STT result=%r", text)
         stt_ms = (time.perf_counter()-started)*1000
-        command = self.decide_text(text)
+        command = self.decide_text(text, audio_path=path)
         self.trace['stt_ms'] = round(stt_ms, 3)
         return command
 
-    def decide_text(self, text):
+    def decide_text(self, text, audio_path=None):
         self.client.calls.clear()
         self.trace = {"transcript": text}
         if not text.strip():
@@ -124,6 +130,8 @@ class TextVoiceTools(VoiceTools):
         action = selected('action')
         if action == 'none':
             return None
+        if action == 'find_slide_by_content':
+            return self.find_slide_by_content(text, audio_path, current)
         value = None
         field = 'page' if action == 'go_to_page' else 'duration' if action in ('set_timer', 'set_start_timer') else None
         if field:
@@ -140,3 +148,32 @@ class TextVoiceTools(VoiceTools):
         if action in PAGE_ACTIONS and current is None:
             raise ValueError("발표 PDF 창을 선택하세요.")
         return Command(action, value, page_before=current, timer_revision=snapshot['revision'])
+
+    def find_slide_by_content(self, text, audio_path, current):
+        if current is None:
+            raise ValueError("발표 PDF 창을 선택하세요.")
+        started = time.perf_counter()
+        candidates = self.slide_index.candidates(text)
+        pages = list(candidates)
+        self.client.calls.append({"stage": "slide_search_index", "ms": round((time.perf_counter() - started) * 1000, 3),
+                                  "candidates": pages})
+        if not pages:
+            logging.info("내용 검색: 발표 자료에서 관련 쪽을 찾지 못했습니다.")
+            return None
+        logging.info("내용 검색 후보: %s쪽", ", ".join(map(str, pages)))
+        if self.search_client is None:
+            self.search_client = FlashAudioClient()
+        media = audio_input(audio_path) if audio_path is not None else {"type": "text", "text": text}
+        try:
+            page = self.search_client.choose_slide(media, candidates)
+        finally:
+            self.client.calls.extend(self.search_client.calls)
+        if page is None:
+            logging.info("내용 검색: 후보에서 요청한 내용을 찾지 못했습니다.")
+            return None
+        return Command("go_to_page", page, page_before=current)
+
+    def close(self):
+        super().close()
+        if self.search_client is not None:
+            self.search_client.close()
