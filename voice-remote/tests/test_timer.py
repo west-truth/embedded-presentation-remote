@@ -63,6 +63,36 @@ class TimerTests(unittest.TestCase):
         self.assertEqual(self.timer.snapshot()['state'], 'IDLE')
         self.assertEqual(self.timer.snapshot()['revision'], 0)
 
+    def test_team_api_short_timer_and_explicit_button_toggle(self):
+        self.assertTrue(self.timer.set_duration(seconds=30)[0])
+        self.assertTrue(self.timer.start_or_resume()[0])
+        self.assertEqual(self.timer.poll_events(), [])
+        self.timer.start_or_resume()
+        self.assertEqual(self.timer.state, 'RUNNING')
+        self.timer.toggle()
+        self.assertEqual(self.timer.state, 'PAUSED')
+        self.timer.toggle()
+        self.now = 30
+        self.assertEqual(self.timer.wait_for_event(), (['FINISHED'], False))
+        self.assertEqual(self.timer.state, 'FINISHED')
+
+    def test_long_run_pause_and_finish_get_fresh_idle_deadline(self):
+        timer = PresentationTimer(clock=lambda: self.now, idle_timeout_seconds=600)
+        timer.set_duration(minutes=12)
+        timer.start_or_resume()
+        self.now = 660
+        timer.pause()
+        self.assertEqual(timer.snapshot()['state'], 'PAUSED')
+        self.now = 661
+        timer.start_or_resume()
+        self.now = 721
+        self.assertEqual(timer.snapshot()['state'], 'FINISHED')
+        self.assertEqual(timer.snapshot()['remaining_seconds'], 0)
+        self.now = 1320
+        self.assertEqual(timer.snapshot()['state'], 'FINISHED')
+        self.now = 1321
+        self.assertEqual(timer.snapshot()['state'], 'IDLE')
+
 
 class TimerIndicatorTests(unittest.TestCase):
     def test_timer_finishes_during_blocked_decision_and_recording_has_priority(self):

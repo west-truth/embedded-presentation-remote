@@ -1,5 +1,31 @@
 # 임베디드시스템 팀 프로젝트 인수인계
 
+## 11월 28일: 타이머 통합 수정 및 메인 PC Git 관리 시작
+
+사용자가 요청한 Git 관리 위치는 **메인 PC의 이 프로젝트 루트**다. 로컬 `main` 브랜치를
+만들고 기존 소스·실험 기록을 기준 커밋 `87719cb`로 저장했다. GitHub 등 원격 저장소는 아직
+연결하지 않았다. API 키 파일, 모델, 녹음 WAV, 가상환경, 빌드 산출물과 기존 전체 백업은
+`.gitignore`로 제외한다. 강의 자료와 발표자료 폴더도 현재 추적 범위에서 제외했다.
+앞으로 메인 PC에서 수정·커밋하고 필요한 파일을 Pi에 반영한다.
+
+Pi의 팀원 `timer_controller.py`는 이전 첨부 원본에 `wake()`만 추가한 버전이었다.
+사용자 승인으로 메인 PC의 수정된 타이머와 팀원 공개 호출 방식을 하나의 파일로 통합했다.
+
+- 시작 시간보다 긴 마일스톤 알림은 생략한다. 30초 시작 시 3·2·1분 알림이 몰리지 않는다.
+- 종료 후 유휴 시간은 종료 시각, 일시정지 후 유휴 시간은 정지 시각부터 계산한다.
+- `start_or_resume()`는 반복 호출해도 계속 실행한다. 버튼 토글이 필요하면 `toggle()`을 쓴다.
+- 팀원 호출 `set_duration`, `pause`, `reset`, `remaining_seconds`, `format_remaining`,
+  `format_status_message`, `touch_activity`, `wake`, `wait_for_event`를 지원한다.
+- 음성 실행기용 `apply`, `snapshot`, `poll_events`, `wait`도 같은 상태를 사용한다.
+  `wait_for_event`의 마일스톤 이름은 기존 `MILESTONE_3M` 형식을 유지한다.
+- 유효한 시간은 본편 기준인 1초~120분이며 설정 메시지에서 존재하지 않는 ‘버튼 2’ 안내를 제거했다.
+
+동일한 파일을 Pi의 `~/Project/voice-remote/timer_controller.py`와 별도 Jev 실행본의
+`~/.cache/text-jev-codex-20261128/voice-remote/timer_controller.py`에 반영했다.
+변경 전 두 파일은 Pi `~/.cache/timer-backup-20261128-140713/`에 보관했다.
+메인 PC의 기존 검사 및 재현 검사 통과, Pi 구문 검사와 업로드 파일 일치 확인을 완료했다.
+실행 중인 앱은 재시작하지 않았다. Pi의 `mygpio.py`는 이번 수정 대상이 아니다.
+
 ## 11월 28일: STT + Jev 단일 요청 도구 구현
 
 사용자가 `experiments/text-jev/PLAN-codex.md` 구현을 승인했다. 과도한 검증·방어장치보다
