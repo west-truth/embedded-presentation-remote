@@ -35,6 +35,40 @@ def measure():
     return peak, percent
 
 
+def set_gain(gain):
+    mixer("cset", GAIN, str(gain))
+    if values(mixer("cget", GAIN))[0] != gain:
+        raise ValueError(f"마이크 게인 {gain}을 적용하지 못했습니다.")
+
+
+def calibrate(start_gain, low, high):
+    gain = start_gain
+    accepted = False
+    try:
+        for attempt in range(3):
+            peak, percent = measure()
+            if peak < 328:
+                print("입력이 너무 작습니다. 평소 거리에서 안내가 나온 뒤 다시 말해주세요.")
+                return
+            if percent < 1:
+                accepted = True
+                print(f"보정 완료: 게인 {gain}, 입력 한계 도달 {percent:.3f}%.")
+                return
+            if gain == low or attempt == 2:
+                print("입력이 계속 찌그러집니다. 마이크 거리를 조금 늘리고 다시 보정해주세요.")
+                return
+            # Near the 1% limit, try the next gain setting before a bigger cut.
+            step = max(1, round((high - low) / 4)) if percent >= 5 else 1
+            previous = gain
+            gain = max(low, gain - step)
+            set_gain(gain)
+            print(f"시험 게인 {previous} → {gain}. 같은 거리와 목소리로 다시 말해주세요.", flush=True)
+    finally:
+        if not accepted and gain != start_gain:
+            set_gain(start_gain)
+            print(f"보정을 완료하지 못해 시작 게인 {start_gain}으로 복원했습니다.", flush=True)
+
+
 def main():
     mixer("cget", STATS)  # 팀 드라이버가 설치됐는지 녹음 전에 확인한다.
     agc = subprocess.run(["amixer", "-c", CARD, "sset", "Auto Gain Control", "off"],
@@ -42,33 +76,13 @@ def main():
     if agc.returncode == 0:
         print("자동 증폭을 껐습니다. 발표할 거리에서 평소 목소리로 말해주세요.", flush=True)
     gain_info = mixer("cget", GAIN)
-    gain = values(gain_info)[0]
+    start_gain = values(gain_info)[0]
     limits = re.search(r"min=(-?\d+),max=(-?\d+)", gain_info)
     if not limits:
         raise ValueError("마이크의 게인 범위를 확인할 수 없습니다.")
     low, high = map(int, limits.groups())
-    print(f"현재 마이크 게인 {gain} (범위 {low}~{high})")
-    for attempt in range(3):
-        peak, percent = measure()
-        if peak < 328:
-            print("소리가 너무 작습니다. 마이크 위치를 확인하고 보정을 다시 눌러주세요.")
-            return
-        if percent < 1:
-            print(f"보정 완료: 게인 {gain}, 입력 한계 도달 {percent:.3f}%. 음성 테스트를 시작하세요.")
-            return
-        if gain == low:
-            print("게인이 이미 최저입니다. 마이크에서 조금 떨어져 말해주세요.")
-            return
-        if attempt == 2:
-            print("아직 소리가 찌그러집니다. 마이크 거리를 조금 늘리고 보정을 다시 눌러주세요.")
-            return
-        step = max(1, round((high - low) / 4))
-        mixer("cset", GAIN, str(max(low, gain - step)))
-        new_gain = values(mixer("cget", GAIN))[0]
-        if new_gain >= gain:
-            raise ValueError("마이크가 더 낮은 게인을 적용하지 않았습니다.")
-        print(f"게인을 {gain} → {new_gain}로 낮췄습니다. 같은 문장으로 다시 확인합니다.", flush=True)
-        gain = new_gain
+    print(f"현재 마이크 게인 {start_gain} (범위 {low}~{high})")
+    calibrate(start_gain, low, high)
 
 
 if __name__ == "__main__":
