@@ -76,13 +76,14 @@ def launch(run_remote):
             else:
                 from presentation import Presentation, open_presentation
                 from timer_controller import PresentationTimer
+                from timer_bridge import runtime_timer
                 from voice_tools import DecisionsClient, VoiceTools
                 args.presentation = open_presentation(args.pdf, Presentation)
                 if args.natural == "jev-tools":
                     from text_decisions import TextVoiceTools
-                    args.voice_tools = TextVoiceTools(args.presentation, PresentationTimer())
+                    args.voice_tools = TextVoiceTools(args.presentation, runtime_timer())
                 else:
-                    args.voice_tools = VoiceTools(args.presentation, PresentationTimer(),
+                    args.voice_tools = VoiceTools(args.presentation, runtime_timer(),
                                                   DecisionsClient(min_confidence=args.decision_min_confidence))
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             parser.error(f"발표 PDF를 읽을 수 없습니다: {error}")

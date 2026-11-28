@@ -36,7 +36,8 @@ class StatusIndicator:
             self.level = level
         status = (state["state"], state["remaining_seconds"], state["duration_seconds"])
         if status != self.last_status:
-            print("TimerStatus " + json.dumps(state), flush=True)
+            if not getattr(self.timer, 'external_status', False):
+                print("TimerStatus " + json.dumps(state), flush=True)
             self.last_status = status
 
     def refresh(self):

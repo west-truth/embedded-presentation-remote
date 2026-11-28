@@ -226,8 +226,7 @@ class VoiceTools:
                 return keyboard.send_command(len(self.presentation.slides))
             return keyboard.send_command({"next_slide": "NEXT", "previous_slide": "PREVIOUS",
                                           "fullscreen": "FULLSCREEN", "zoom_in": "ZOOM_IN", "zoom_out": "ZOOM_OUT"}[action])
-        state = self.timer.apply(command.action, command.value, expected_revision=command.timer_revision)
-        print("TimerStatus " + json.dumps(state), flush=True)
+        self.timer.apply(command.action, command.value, expected_revision=command.timer_revision)
         return True
 
     def close(self):

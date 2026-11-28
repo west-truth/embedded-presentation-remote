@@ -16,6 +16,9 @@ from gi.repository import Gdk, GLib, Gtk
 
 DESKTOP = Path(__file__).resolve().parent
 PROJECT = DESKTOP.parent
+sys.path.insert(0, str(PROJECT))
+from timer_controller import PresentationTimer
+from timer_bridge import TimerBridge
 TEST_PDF = DESKTOP / "test-slides.pdf"
 TEST_TITLE = f"{TEST_PDF.name} - "
 VOICE_OPTIONS = {
@@ -78,7 +81,7 @@ class TestWindow(Gtk.ApplicationWindow):
     def __init__(self, application, local_only=False):
         super().__init__(application=application, title="Voice Remote Local" if local_only else "Voice Remote")
         self.local_only = local_only
-        self.set_default_size(480, 430)
+        self.set_default_size(620, 900)
         self.move(32, 104)
         self.screen_width = self.get_screen().get_width()
         self.busy = False
@@ -88,10 +91,16 @@ class TestWindow(Gtk.ApplicationWindow):
         self.voice_thread = None
         self.viewer = None
         self.closed = False
+        self.log_path = Path.home() / '.cache/voice-remote/test-session.log'
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        self.pdf_window = None
+        self.viewer_pdf = None
+        self.timer = PresentationTimer()
+        self.timer_bridge = TimerBridge(self.timer)
 
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=18)
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=14)
         self.add(panel)
-        heading = Gtk.Label(label="로컬 발표 리모컨" if local_only else "음성 발표 리모컨", xalign=0)
+        heading = Gtk.Label(label="발표 리모컨 기능 테스트", xalign=0)
         heading.get_style_context().add_class("heading")
         panel.pack_start(heading, False, False, 0)
 
@@ -133,11 +142,59 @@ class TestWindow(Gtk.ApplicationWindow):
         self.mic_button.connect("clicked", lambda _: self.start_test(self.test_mic, "마이크 보정을 시작합니다. 안내가 나오면 평소 목소리로 말해주세요."))
         panel.pack_start(self.mic_button, False, False, 0)
 
+        page_frame = Gtk.Frame(label="페이지 직접 조작 · 음성 인식 없이 실행")
+        page_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, margin=8)
+        page_frame.add(page_box)
+        self.page_controls = []
+        row = Gtk.Box(spacing=5, homogeneous=True)
+        for label, action in (("처음", "first_slide"), ("이전", "previous_slide"),
+                              ("다음", "next_slide"), ("마지막", "last_slide")):
+            button = Gtk.Button(label=label)
+            button.connect("clicked", lambda _, a=action: self.manual_page_clicked(a))
+            row.pack_start(button, True, True, 0)
+            self.page_controls.append(button)
+        page_box.pack_start(row, False, False, 0)
+        row = Gtk.Box(spacing=5)
+        self.page_number = Gtk.SpinButton.new_with_range(1, 9999, 1)
+        self.page_number.set_value(12)
+        row.pack_start(self.page_number, False, False, 0)
+        for label, action in (("쪽 이동", "go_to_page"), ("전체화면", "fullscreen"),
+                              ("확대 +", "zoom_in"), ("축소 −", "zoom_out")):
+            button = Gtk.Button(label=label)
+            button.connect("clicked", lambda _, a=action: self.manual_page_clicked(a))
+            row.pack_start(button, True, True, 0)
+            self.page_controls.append(button)
+        page_box.pack_start(row, False, False, 0)
+        panel.pack_start(page_frame, False, False, 0)
+
+        timer_frame = Gtk.Frame(label="타이머 · 화면 버튼과 음성이 같은 타이머를 조작")
+        timer_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, margin=8)
+        timer_frame.add(timer_box)
+        row = Gtk.Box(spacing=5)
+        self.timer_minutes = Gtk.SpinButton.new_with_range(0, 120, 1)
+        self.timer_seconds = Gtk.SpinButton.new_with_range(0, 59, 1)
+        self.timer_seconds.set_value(30)
+        for widget in (self.timer_minutes, Gtk.Label(label="분"), self.timer_seconds, Gtk.Label(label="초")):
+            row.pack_start(widget, False, False, 0)
+        for label, action in (("설정만", "set_timer"), ("설정 후 시작", "set_start_timer")):
+            button = Gtk.Button(label=label)
+            button.connect("clicked", lambda _, a=action: self.manual_timer(a))
+            row.pack_start(button, True, True, 0)
+        timer_box.pack_start(row, False, False, 0)
+        row = Gtk.Box(spacing=5, homogeneous=True)
+        for label, action in (("시작 / 재개", "start_timer"), ("일시정지", "pause_timer"),
+                              ("남은 시간", "timer_status"), ("초기화", "reset_timer")):
+            button = Gtk.Button(label=label)
+            button.connect("clicked", lambda _, a=action: self.manual_timer(a))
+            row.pack_start(button, True, True, 0)
+        timer_box.pack_start(row, False, False, 0)
+        self.timer_label = Gtk.Label(label="타이머 미설정", xalign=0)
+        timer_box.pack_start(self.timer_label, False, False, 0)
+        panel.pack_start(timer_frame, False, False, 0)
+
         self.status = Gtk.Label(label="테스트 버튼을 선택하세요.", xalign=0, wrap=True)
         self.status.get_style_context().add_class("status")
         panel.pack_start(self.status, False, False, 0)
-        self.timer_label = Gtk.Label(label="발표 타이머 · 미설정", xalign=0)
-        panel.pack_start(self.timer_label, False, False, 0)
         panel.pack_start(Gtk.Label(label="실행 로그", xalign=0), False, False, 0)
 
         scroller = Gtk.ScrolledWindow()
@@ -149,8 +206,11 @@ class TestWindow(Gtk.ApplicationWindow):
         self.log.set_top_margin(8)
         scroller.add(self.log)
         self.connect("destroy", self.on_close)
+        self.timer_tick = GLib.timeout_add(200, self.refresh_timer)
 
     def update_buttons(self):
+        for button in self.page_controls:
+            button.set_sensitive(not self.busy)
         self.mic_button.set_sensitive(not self.busy and not self.voice_on)
         self.led_button.set_sensitive(not self.busy and not self.voice_on)
         self.page_button.set_sensitive(not self.busy and not self.voice_on)
@@ -167,8 +227,11 @@ class TestWindow(Gtk.ApplicationWindow):
         if status:
             self.status.set_text(status)
         if message:
+            entry = f"[{time.strftime('%H:%M:%S')}] {message.rstrip()}\n"
+            with self.log_path.open('a', encoding='utf-8') as saved_log:
+                saved_log.write(entry)
             buffer = self.log.get_buffer()
-            buffer.insert(buffer.get_end_iter(), f"[{time.strftime('%H:%M:%S')}] {message.rstrip()}\n")
+            buffer.insert(buffer.get_end_iter(), entry)
             mark = buffer.create_mark(None, buffer.get_end_iter(), False)
             self.log.scroll_to_mark(mark, 0, False, 0, 0)
             buffer.delete_mark(mark)
@@ -176,11 +239,58 @@ class TestWindow(Gtk.ApplicationWindow):
     def show_timer(self, state):
         if self.closed:
             return
-        labels = {"IDLE": "미설정", "PAUSED": "대기 / 일시정지", "RUNNING": "진행 중", "FINISHED": "종료"}
+        labels = {"IDLE": "미설정", "PAUSED": "설정 대기" if state['elapsed_seconds'] == 0 else "일시정지",
+                  "RUNNING": "진행 중", "FINISHED": "종료"}
         minutes, seconds = divmod(state["remaining_seconds"], 60)
         elapsed_m, elapsed_s = divmod(state["elapsed_seconds"], 60)
         self.timer_label.set_text(f"발표 타이머 · {labels[state['state']]} · 남음 {minutes:02}:{seconds:02}"
                                  f" / 경과 {elapsed_m:02}:{elapsed_s:02}")
+
+    def refresh_timer(self):
+        if self.closed:
+            return False
+        self.show_timer(self.timer.snapshot())
+        for event in self.timer.poll_events():
+            label = {"MILESTONE_180": "3분 남음", "MILESTONE_120": "2분 남음",
+                     "MILESTONE_60": "1분 남음", "FINISHED": "시간 종료", "IDLE_RESET": "미사용 초기화"}.get(event, event)
+            self.report(f"타이머: {label}")
+        return True
+
+    def manual_timer(self, action):
+        value = (self.timer_minutes.get_value_as_int()*60 + self.timer_seconds.get_value_as_int()
+                 if action in ('set_timer', 'set_start_timer') else None)
+        try:
+            state = self.timer.apply(action, value)
+            self.show_timer(state)
+            labels = {'set_timer': '설정만 · 시작 안 함', 'set_start_timer': '설정 후 시작',
+                      'start_timer': '시작 / 재개', 'pause_timer': '일시정지',
+                      'reset_timer': '초기화', 'timer_status': '남은 시간 조회'}
+            self.report(f"직접 조작: {labels[action]} · 남음 {state['remaining_seconds']}초")
+        except ValueError as error:
+            self.report(str(error), str(error))
+
+    def manual_page_clicked(self, action):
+        value = self.page_number.get_value_as_int() if action == 'go_to_page' else None
+        pdf = Path(self.pdf.get_filename() or TEST_PDF)
+        self.start_test(lambda: self.test_manual_page(action, value, pdf), "PDF 직접 조작 중")
+
+    def test_manual_page(self, action, value, pdf):
+        if self.viewer is None or self.viewer.poll() is not None or self.viewer_pdf != pdf:
+            window = self.open_demo(pdf)
+        else:
+            window = self.pdf_window
+            title = command('xdotool', 'getwindowname', window)
+            command('wlrctl', 'toplevel', 'focus', f'title:{title}')
+            wait_for(lambda: command('xdotool', 'getwindowfocus') == window, 3, 'PDF 창 선택 실패')
+        before, _ = page_info(window, pdf)
+        args = [str(PROJECT / '.venv/bin/python'), str(DESKTOP / 'manual_action.py'),
+                '--pdf', str(pdf), '--window', window, '--action', action]
+        if value is not None:
+            args += ['--value', str(value)]
+        command(*args)
+        target = {'first_slide': '1', 'last_slide': str(page_info(window, pdf)[1]),
+                  'next_slide': 'NEXT', 'previous_slide': 'PREVIOUS', 'go_to_page': str(value)}.get(action)
+        return confirm_move(window, before, target, pdf) if target else 'PDF 화면 조작 완료'
 
     def start_test(self, test, status):
         self.busy = True
@@ -249,6 +359,7 @@ class TestWindow(Gtk.ApplicationWindow):
         command("wlrctl", "toplevel", "focus", f"title:{title}", timeout=3)
         wait_for(lambda: command("xdotool", "getwindowfocus", check=False) == window,
                  4, "PDF 창에 초점을 둘 수 없습니다. 다른 메뉴를 닫고 다시 눌러 주세요.")
+        self.pdf_window, self.viewer_pdf = window, pdf
         return window
 
     def test_page(self):
@@ -278,7 +389,8 @@ class TestWindow(Gtk.ApplicationWindow):
         _, language, example, flags = VOICE_OPTIONS[option]
         try:
             window = self.open_demo(pdf)
-            child_env = {**os.environ, "VOICE_PDF_WINDOW": window, "PYTHONIOENCODING": "utf-8"}
+            child_env = {**os.environ, "VOICE_PDF_WINDOW": window, "PYTHONIOENCODING": "utf-8",
+                         "VOICE_TIMER_SOCKET": self.timer_bridge.path}
             if option == "local-en":
                 _, pages = page_info(window, pdf)
                 if pages is None:
@@ -331,7 +443,7 @@ class TestWindow(Gtk.ApplicationWindow):
                             result = json.loads(line[len("ToolResult "):])
                             selected = result["command"]
                             if not result["executed"]:
-                                status = "실행할 명령이 없거나 PDF 창이 바뀌었습니다."
+                                status = "판단 결과: 실행할 명령 없음" if selected is None else "PDF 창이 바뀌어 실행하지 못했습니다."
                             else:
                                 action = selected["action"]
                                 target = {"next_slide": "NEXT", "previous_slide": "PREVIOUS",
@@ -344,10 +456,12 @@ class TestWindow(Gtk.ApplicationWindow):
                                     status = confirm_move(window, selected["page_before"], target, pdf)
                                 else:
                                     status = {"fullscreen": "전체화면 전환 키 전송", "zoom_in": "확대 키 전송",
-                                              "zoom_out": "축소 키 전송", "set_timer": "발표 시간 설정",
+                                              "zoom_out": "축소 키 전송", "set_timer": "발표 시간 설정 · 시작하지 않고 대기",
                                               "set_start_timer": "시간 설정 후 타이머 시작", "start_timer": "타이머 시작 / 재개",
                                               "pause_timer": "타이머 일시정지", "reset_timer": "타이머 초기화",
                                               "timer_status": "남은 시간 표시"}.get(action, action)
+                                    if selected.get('value') is not None:
+                                        status += f" · {selected['value']}초"
                                 status += f" ({result['after_release_ms'] / 1000:.2f}초)"
                             line = status
                         elif line.startswith("ToolError "):
@@ -383,7 +497,6 @@ class TestWindow(Gtk.ApplicationWindow):
         if self.closed:
             return
         self.voice_on = False
-        self.timer_label.set_text("발표 타이머 · 리모컨 종료")
         self.update_buttons()
         self.report(summary, summary)
 
@@ -403,6 +516,8 @@ class TestWindow(Gtk.ApplicationWindow):
             self.viewer.terminate()
         if self.voice_thread is not None:
             self.voice_thread.join(timeout=3)
+        GLib.source_remove(self.timer_tick)
+        self.timer_bridge.close()
 
 
 def activate(application):
