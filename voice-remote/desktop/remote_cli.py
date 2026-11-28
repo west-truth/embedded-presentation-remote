@@ -75,7 +75,6 @@ def launch(run_remote):
                 args.presentation = open_presentation(args.pdf)
             else:
                 from presentation import Presentation, open_presentation
-                from timer_controller import PresentationTimer
                 from timer_bridge import runtime_timer
                 from voice_tools import DecisionsClient, VoiceTools
                 args.presentation = open_presentation(args.pdf, Presentation)

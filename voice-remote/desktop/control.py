@@ -351,7 +351,7 @@ class TestWindow(Gtk.ApplicationWindow):
 
         window = wait_for(new_viewer, 8, "MuPDF 창이 열리지 않았습니다.")
         if self.screen_width >= 1440:
-            x = min(530, self.screen_width - 880)
+            x = 680
             command("xdotool", "windowmove", window, str(x), "125", check=False)
         title = command("xdotool", "getwindowname", window)
         if page_info(window, pdf)[0] != 1:
