@@ -153,14 +153,19 @@ class TextVoiceTools(VoiceTools):
         if current is None:
             raise ValueError("발표 PDF 창을 선택하세요.")
         started = time.perf_counter()
-        candidates = self.slide_index.candidates(text)
+        catalog = self.slide_index.catalog
+        candidates = catalog or self.slide_index.candidates(text)
         pages = list(candidates)
-        self.client.calls.append({"stage": "slide_search_index", "ms": round((time.perf_counter() - started) * 1000, 3),
+        mode = "slide_search_catalog" if catalog else "slide_search_index"
+        self.client.calls.append({"stage": mode, "ms": round((time.perf_counter() - started) * 1000, 3),
                                   "candidates": pages})
         if not pages:
             logging.info("내용 검색: 발표 자료에서 관련 쪽을 찾지 못했습니다.")
             return None
-        logging.info("내용 검색 후보: %s쪽", ", ".join(map(str, pages)))
+        if catalog:
+            logging.info("내용 검색: %d쪽의 짧은 목차로 원음 비교", len(pages))
+        else:
+            logging.info("내용 검색 후보: %s쪽", ", ".join(map(str, pages)))
         if self.search_client is None:
             self.search_client = FlashAudioClient()
         media = audio_input(audio_path) if audio_path is not None else {"type": "text", "text": text}

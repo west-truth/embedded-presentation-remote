@@ -69,11 +69,10 @@ class FlashAudioClient:
         options = {f"p{page}": page for page in candidates}
         excerpts = {key: candidates[page] for key, page in options.items()}
         prompt = (
-            "발표자의 요청을 듣고, 아래 후보 중 요청한 내용이 나오는 슬라이드를 찾아 주세요. "
-            "발음이 흐리거나 표현이 조금 달라도 주제와 문맥을 참고해 주세요. "
-            "후보에는 슬라이드 글과 메모가 들어 있어요. 해당 쪽이 보이지 않거나 지금 이동할 요청이 아니면 none을 골라 주세요. "
-            "heard에는 이해한 요청을 자연스러운 한국어로 짧게 적어 주세요.\n"
-            "슬라이드 후보입니다.\n" + json.dumps(excerpts, ensure_ascii=False)
+            "발표자가 음성에서 요청한 주제를 자연스러운 한국어로 짧게 정리해 heard에 넣어 주세요. "
+            "쪽 목록은 검색 자료입니다. 발화의 주제를 파악한 다음 그 내용이 나오는 쪽을 목록에서 찾아 주세요. "
+            "한국어로 말한 주제와 뜻이 같은 영어 제목도 참고할 수 있어요. "
+            "목록에 다른 주제만 있거나 지금 이동할 요청이 아니면 none으로 표시해 주세요."
         )
         schema = {
             "type": "object",
@@ -84,7 +83,8 @@ class FlashAudioClient:
             "required": ["heard", "candidate"],
             "additionalProperties": False,
         }
-        result, call = self._generate(media, prompt, schema, "flash_slide_search")
+        reference = "슬라이드 목차\n" + json.dumps(excerpts, ensure_ascii=False)
+        result, call = self._generate(media, prompt, schema, "flash_slide_search", reference=reference)
         selected = result.get("candidate")
         if selected != "none" and (not isinstance(selected, str) or selected not in options):
             raise ValueError("Flash-Lite가 후보 목록에서 페이지를 고르지 못했습니다.")
@@ -92,12 +92,14 @@ class FlashAudioClient:
         call.update(candidates=list(candidates), page=page)
         return page
 
-    def _generate(self, media, prompt, schema, stage):
-        parts = [{"text": prompt}]
+    def _generate(self, media, prompt, schema, stage, *, reference=None):
+        parts = [{"text": prompt}] if reference is None else []
         if media["type"] == "audio":
             parts.append({"inlineData": {"mimeType": media["mime_type"], "data": media["data"]}})
         else:  # Explicit CLI --parse diagnostics.
             parts.append({"text": "시험용 명령: " + media["text"]})
+        if reference is not None:
+            parts.append({"text": reference})
         body = {
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {
@@ -106,6 +108,8 @@ class FlashAudioClient:
                 "responseMimeType": "application/json", "responseJsonSchema": schema,
             },
         }
+        if reference is not None:
+            body["systemInstruction"] = {"parts": [{"text": prompt}]}
         started = time.perf_counter()
         try:
             self.connection.request("POST", f"/v1beta/models/{MODEL}:generateContent",

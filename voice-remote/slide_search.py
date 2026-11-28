@@ -1,5 +1,6 @@
-"""Local candidate retrieval for the Jev content-search tool."""
+"""Build a compact page catalog and retrieve candidates for large PDFs."""
 from collections import Counter
+import json
 import math
 import re
 import unicodedata
@@ -9,6 +10,8 @@ from presentation import Presentation, read_slides
 
 
 WORD = re.compile(r"[a-z][a-z0-9]*|[가-힣]+")
+MAX_CATALOG_PAGES = 60
+MAX_CATALOG_CHARS = 6000
 FILLER = re.compile(
     r"아까|방금|혹시|그|저|좀|다시|나온|나오는|있던|있는|관련된|내용|부분|"
     r"쪽(?:으로|을)?|장(?:으로|을)?|페이(?:지)?(?:로|를)?|슬라이드(?:로|를)?|"
@@ -42,6 +45,13 @@ class SlideIndex:
         count = len(self.pages)
         self.weight = {term: 1 + math.log((count + 1) / (frequency + 1))
                        for term, frequency in document_frequency.items()}
+        self.catalog = {}
+        if len(slides) <= MAX_CATALOG_PAGES:
+            catalog = {page: " | ".join(lines[:3])[:140]
+                       for page, (lines, _, _) in self.pages.items()}
+            payload = {f"p{page}": excerpt for page, excerpt in catalog.items()}
+            if len(json.dumps(payload, ensure_ascii=False)) <= MAX_CATALOG_CHARS:
+                self.catalog = catalog
 
     def candidates(self, transcript, limit=5):
         query = terms(transcript, query=True)

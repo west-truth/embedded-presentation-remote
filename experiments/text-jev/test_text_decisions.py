@@ -54,14 +54,14 @@ class TextTests(unittest.TestCase):
         service.execute(service.decide_text('열2번째 보여 줘'), SimpleNamespace(send_command=lambda key: keys.append(key)))
         self.assertEqual(keys, [12])
 
-    def test_only_content_search_sends_wav_and_shortlist_to_second_model(self):
+    def test_only_content_search_sends_wav_and_catalog_to_second_model(self):
         slides = {page: '측정 결과와 장치 구성' for page in range(1, 21)}
         slides[8] = 'USB 마이크 클리핑 그래프\n마이크 이득에 따른 입력 변화'
         jev = Mock(calls=[])
         flash = Mock(calls=[])
         flash.choose_slide.return_value = 8
         presentation = SimpleNamespace(slides=slides, observe=lambda: (1, []))
-        recognizer = SimpleNamespace(recognize=lambda path: '마이 크 클리핑 그래프 나온 쪽 보여 줘')
+        recognizer = SimpleNamespace(recognize=lambda path: '마 이 크 클 리 핑 나온 쪽 보여 줘')
         service = TextVoiceTools(presentation, PresentationTimer(), recognizer, jev, flash)
 
         jev.ask.return_value = {'action': {'choice': 'next_slide'}}
@@ -79,7 +79,7 @@ class TextTests(unittest.TestCase):
             self.assertEqual(base64.b64decode(audio['data']), path.read_bytes())
         self.assertEqual((command.action, command.value), ('go_to_page', 8))
         self.assertIn(8, candidates)
-        self.assertLessEqual(len(candidates), 5)
+        self.assertEqual(set(candidates), set(slides))
         self.assertNotIn('slides', jev.ask.call_args.args[0])
 
 
