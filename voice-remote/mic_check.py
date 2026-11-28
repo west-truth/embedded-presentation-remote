@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import math
 import re
 import select
+import signal
 import subprocess
 
 import numpy as np
@@ -27,6 +28,7 @@ class SpeechLevels:
     speech_seconds: float
     peak_dbfs: float | None = None
     clip_percent: float = 0.0
+    max_dbfs: float | None = None
 
 
 def mixer(*args):
@@ -91,8 +93,9 @@ def analyze_pcm(pcm):
     speech_frames = frames[quiet_frames:][active]
     frame_peaks = np.max(np.abs(samples[quiet_frames:][active]), axis=1)
     peak_dbfs = 20 * math.log10(float(np.percentile(frame_peaks, 95)))
+    max_dbfs = 20 * math.log10(float(np.max(frame_peaks)))
     clipped = np.count_nonzero((speech_frames == -32768) | (speech_frames == 32767))
-    return SpeechLevels(noise_dbfs, speech_seconds, peak_dbfs, 100 * clipped / speech_frames.size)
+    return SpeechLevels(noise_dbfs, speech_seconds, peak_dbfs, 100 * clipped / speech_frames.size, max_dbfs)
 
 
 def measure():
@@ -117,13 +120,16 @@ def gain_db():
     return float(level.group(1))
 
 
-def calibrate(start_setting, start_db, bounds=None):
+def calibrate(start_setting, start_db, bounds=None, step_db=0.0):
     current_db = start_db
     adjusted = False
     accepted = False
     lower_limit = TARGET_PEAK_DBFS - PEAK_TOLERANCE_DB
     upper_limit = TARGET_PEAK_DBFS + PEAK_TOLERANCE_DB
+    rounding_margin = step_db / 2
     print(f"큰 말소리 목표 · {lower_limit:.0f}~{upper_limit:.0f} dBFS")
+    if rounding_margin:
+        print(f"목표를 {rounding_margin:.2f} dB 이내로 벗어나면 현재 게인을 유지합니다.")
     try:
         for attempt in range(3):
             levels = measure()
@@ -131,9 +137,10 @@ def calibrate(start_setting, start_db, bounds=None):
                 print("말소리가 충분히 잡히지 않았습니다. 말하기 안내가 나온 뒤 한 문장을 말해주세요.")
                 return
             clipped = levels.clip_percent >= MAX_SPEECH_CLIP_PERCENT
-            if not clipped and lower_limit <= levels.peak_dbfs <= upper_limit:
+            if not clipped and lower_limit - rounding_margin <= levels.peak_dbfs <= upper_limit + rounding_margin:
                 accepted = True
-                print(f"보정 완료 · 적용 게인 {current_db:.2f} dB · 큰 말소리 {levels.peak_dbfs:.1f} dBFS")
+                status = "보정 완료" if adjusted else "현재 설정 유지"
+                print(f"{status} · 게인 {current_db:.2f} dB · 큰 말소리 {levels.peak_dbfs:.1f} dBFS")
                 return
             if attempt == 2:
                 print("세 번 측정했지만 큰 말소리가 목표 범위에 들지 않았습니다.")
@@ -141,6 +148,13 @@ def calibrate(start_setting, start_db, bounds=None):
             # If clipped, the true peak is unknown. First lower gain enough to
             # leave the requested headroom relative to the digital ceiling.
             correction_db = TARGET_PEAK_DBFS if clipped else TARGET_PEAK_DBFS - levels.peak_dbfs
+            if correction_db > 0 and levels.max_dbfs is not None:
+                # The typical peak sets the target. Larger peaks constrain boosts.
+                headroom_db = max(0.0, upper_limit - levels.max_dbfs - rounding_margin)
+                correction_db = min(correction_db, headroom_db)
+                if correction_db <= rounding_margin:
+                    print("큰 순간 소리가 녹음 한도에 가까워 게인을 올리지 않습니다.")
+                    return
             requested_db = current_db + correction_db
             if bounds is not None:
                 requested_db = max(bounds[0], min(bounds[1], requested_db))
@@ -180,13 +194,22 @@ def main():
     start_setting = values(gain_info)[0]
     range_match = re.search(r"min=(-?\d+(?:\.\d+)?)dB,max=(-?\d+(?:\.\d+)?)dB", gain_info)
     bounds = tuple(map(float, range_match.groups())) if range_match else None
+    settings_match = re.search(r"min=(-?\d+),max=(-?\d+),step=(\d+)", gain_info)
+    step_db = 0.0
+    if bounds is not None and settings_match:
+        min_setting, max_setting, step = map(int, settings_match.groups())
+        if max_setting > min_setting:
+            step_db = (bounds[1] - bounds[0]) * max(1, step) / (max_setting - min_setting)
     start_db = gain_db()
     print(f"시작 마이크 게인 {start_db:.2f} dB")
-    calibrate(start_setting, start_db, bounds)
+    calibrate(start_setting, start_db, bounds, step_db)
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         main()
+    except KeyboardInterrupt:
+        raise SystemExit("마이크 보정을 취소했습니다.") from None
     except (OSError, subprocess.CalledProcessError, ValueError) as error:
         raise SystemExit(f"마이크 점검 중단: {error}") from None
