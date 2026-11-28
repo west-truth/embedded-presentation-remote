@@ -27,6 +27,7 @@ VOICE_OPTIONS = {
     "digits-en": ("영어 숫자만", "en", "one two", ["--digits"]),
     "gemini-ko": ("Gemini · 한국어 음성 도구", "ko", "다음 장 보여 줘", ["--natural", "gemini"]),
     "jev-tools-ko": ("Jev · 한국어 발표 도구", "ko", "2분 맞추고 바로 시작해", ["--natural", "jev-tools"]),
+    "gemini-flash-lite-ko": ("Gemini 3.5 Flash-Lite · 원음", "ko", "2분 맞추고 바로 시작해", ["--natural", "flash-lite"]),
     "gemini-en": ("Gemini · 영어 음성 도구", "en", "Show the next slide", ["--natural", "gemini"]),
     "kev-en": ("영어 자연어 · Kev (PC)", "en", "Show me slide twelve", ["--natural", "kev"]),
     "gemma-en": ("영어 자연어 · Gemma (PC)", "en", "Let's move on", ["--natural", "gemma"]),
@@ -401,6 +402,7 @@ class TestWindow(Gtk.ApplicationWindow):
                 flags = [*flags, "--pdf", str(pdf)]
                 info = ("이 Pi에서 제목과 별칭을 찾습니다." if self.local_only else
                         "Pi에서 받아쓴 명령을 Jev가 한 번 판단합니다." if option == "jev-tools-ko" else
+                        "Gemini 3.5 Flash-Lite가 녹음 원음을 직접 해석합니다." if option == "gemini-flash-lite-ko" else
                         "Gemini가 원음으로 도구를 선택합니다. 자료 찾기와 시간 설정만 도구별로 한 번 더 판단합니다.")
                 GLib.idle_add(self.report, f"발표 자료: {pdf.name}. {info}")
             if not self.stop_requested.is_set():

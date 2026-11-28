@@ -36,8 +36,9 @@ def launch(run_remote):
     modes.add_argument("--digits", action="store_true")
     modes.add_argument("--slide-commands", action="store_true", help="영어 숫자, next, previous")
     modes.add_argument("--local", action="store_true", help="Pi에서 한국어 명령과 발표 제목 찾기")
-    modes.add_argument("--natural", choices=("kev", "gemma", "gemini", "gemini-text", "jev", "jev-tools"), nargs="?", const="gemini",
-                       help="gemini: 원음 도구, jev-tools: 한국어 STT+Jev 발표/타이머, gemini-text: 이전 STT 방식")
+    modes.add_argument("--natural", choices=("kev", "gemma", "gemini", "gemini-text", "flash-lite", "jev", "jev-tools"),
+                       nargs="?", const="gemini",
+                       help="gemini: 원음 Decisions, flash-lite: Gemini 3.5 Flash-Lite 원음, jev-tools: 한국어 STT+Jev")
     parser.add_argument("--pdf", type=Path, help="MuPDF에서 사용할 발표 자료")
     parser.add_argument("--stream", action="store_true")
     parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
@@ -55,14 +56,14 @@ def launch(run_remote):
                                  else ["--pages", "30", "--language", "en", "--digits"])
     else:
         args = parser.parse_args()
-    if args.stream and args.natural == "gemini":
+    if args.stream and args.natural in ("gemini", "flash-lite"):
         parser.error("Gemini 원음 모드는 --stream을 사용하지 않습니다.")
     if not 0 <= args.decision_min_confidence <= 1:
         parser.error("--decision-min-confidence는 0~1이어야 합니다.")
     args.voice_tools = None
     if args.natural == "jev-tools" and (args.language != "ko" or args.stream):
         parser.error("jev-tools는 한국어 버튼 녹음 모드입니다.")
-    if args.local or args.natural in ("gemini", "gemini-text", "jev-tools"):
+    if args.local or args.natural in ("gemini", "gemini-text", "flash-lite", "jev-tools"):
         if args.local and args.language != "ko":
             parser.error("로컬 명령은 --language ko를 사용하세요.")
         try:
@@ -81,6 +82,9 @@ def launch(run_remote):
                 if args.natural == "jev-tools":
                     from text_decisions import TextVoiceTools
                     args.voice_tools = TextVoiceTools(args.presentation, runtime_timer())
+                elif args.natural == "flash-lite":
+                    from flash_audio import FlashVoiceTools
+                    args.voice_tools = FlashVoiceTools(args.presentation, runtime_timer())
                 else:
                     args.voice_tools = VoiceTools(args.presentation, runtime_timer(),
                                                   DecisionsClient(min_confidence=args.decision_min_confidence))
