@@ -33,11 +33,13 @@ def check_mic_stats(stats):
         "active_windows": stats.active_windows, "clip_windows": stats.clip_windows,
         "peak_pct": round(stats.peak_percent, 1), "rate": stats.stream_rate,
     }, ensure_ascii=False), flush=True)
+    if not stats.supported:
+        return None
     if stats.pcm_frames == 0:
         return "마이크 입력 없음"
-    if stats.supported and stats.active_windows == 0:
+    if stats.active_windows == 0:
         return "기준 에너지를 넘은 발화 구간 없음"
-    if stats.supported and stats.clip_windows >= 3:
+    if stats.clip_windows >= 3:
         print(f"MicWarning 입력 포화 감지 ({stats.clip_windows}/{stats.total_windows} 구간). "
               "마이크 거리를 조금 띄우세요.", flush=True)
     return None
@@ -194,8 +196,9 @@ def run_buttons(args, model, keyboard, directory):
                 action = reader.next_action()
                 if action in ("NEXT", "PREVIOUS"):
                     with keyboard_lock:
-                        nav_seq += 1
                         sent = keyboard.send_command(action)
+                        if sent:
+                            nav_seq += 1
                     if sent:
                         print(f"Button {action} keys sent", flush=True)
                     else:

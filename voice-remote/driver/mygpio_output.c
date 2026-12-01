@@ -29,8 +29,8 @@
 #define PIN_COUNT      28
 #define GPIO_NOT_SET   PIN_COUNT
 #define MAX_TIMER_MS   7200000  // 최대 120분
-#define WARNING_MS     60000    // 종료 1분 전부터 경고 점멸 (2Hz)
-#define FINISH_MS      5000     // 종료 후 5초간 빠른 점멸 (8Hz)
+#define WARNING_MS     60000    // 종료 1분 전부터 경고 점멸 (0.5초 간격, 1Hz)
+#define FINISH_MS      5000     // 종료 후 5초간 빠른 점멸 (0.125초 간격, 4Hz)
 #define WARN_HALF_MS   500
 #define FINISH_HALF_MS 125
 
@@ -107,14 +107,14 @@ static u64 update_led(int pin, u64 now_ms)
 		set_pin_level(pin, false);
 		return 0;
 	}
-	// 3) 마감 1분 전 구간: 0.5초마다 켜고 끄기 (2Hz)
+	// 3) 마감 1분 전 구간: 0.5초마다 켜고 끄기 (1Hz)
 	if (now_ms < end_ms[pin]) {
 		pin_on[pin] = (cur != MODE_WARN) ? true : !pin_on[pin];
 		atomic_set(&pin_mode[pin], MODE_WARN);
 		set_pin_level(pin, pin_on[pin]);
 		return min(now_ms + WARN_HALF_MS, end_ms[pin]);
 	}
-	// 4) 종료 후 5초 구간: 0.125초마다 빠르게 켜고 끄기 (8Hz)
+	// 4) 종료 후 5초 구간: 0.125초마다 빠르게 켜고 끄기 (4Hz)
 	pin_on[pin] = (cur != MODE_FINISH) ? true : !pin_on[pin];
 	atomic_set(&pin_mode[pin], MODE_FINISH);
 	set_pin_level(pin, pin_on[pin]);
