@@ -8,7 +8,7 @@ import threading
 
 
 class TimerBridge:
-    def __init__(self, timer):
+    def __init__(self, timer, timer_notice=None):
         self.directory = tempfile.TemporaryDirectory(prefix="voice-timer-")
         self.path = os.path.join(self.directory.name, "timer.sock")
 
@@ -19,7 +19,10 @@ class TimerBridge:
                     if request['method'] == 'snapshot':
                         result = timer.snapshot()
                     elif request['method'] == 'apply':
-                        result = timer.apply(**request['args'])
+                        args = request['args']
+                        result = timer.apply(**args)
+                        if timer_notice is not None:
+                            timer_notice(args['action'], result)
                     else:
                         raise ValueError('지원하지 않는 타이머 요청')
                     reply = {'result': result}

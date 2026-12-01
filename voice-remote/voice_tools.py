@@ -128,6 +128,7 @@ class VoiceTools:
     def __init__(self, presentation, timer, client=None):
         self.presentation, self.timer = presentation, timer
         self.client = client or DecisionsClient()
+        self.timer_notice = None
 
     def decide(self, path):
         from audio import read_recording
@@ -228,7 +229,9 @@ class VoiceTools:
                 return keyboard.send_command(len(self.presentation.slides))
             return keyboard.send_command({"next_slide": "NEXT", "previous_slide": "PREVIOUS",
                                           "fullscreen": "FULLSCREEN", "zoom_in": "ZOOM_IN", "zoom_out": "ZOOM_OUT"}[action])
-        self.timer.apply(command.action, command.value, expected_revision=command.timer_revision)
+        state = self.timer.apply(command.action, command.value, expected_revision=command.timer_revision)
+        if self.timer_notice is not None:
+            self.timer_notice(command.action, state)
         return True
 
     def close(self):

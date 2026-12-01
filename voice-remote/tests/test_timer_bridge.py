@@ -32,3 +32,18 @@ class TimerBridgeTests(unittest.TestCase):
             self.assertEqual(voice.snapshot()['state'], 'IDLE')
         finally:
             bridge.close()
+
+    def test_notifies_once_after_successful_timer_request(self):
+        timer = PresentationTimer(clock=lambda: 0.0)
+        notices = []
+        bridge = TimerBridge(timer, lambda action, state: notices.append((action, state)))
+        try:
+            voice = TimerProxy(bridge.path)
+            voice.snapshot()
+            with self.assertRaises(ValueError):
+                voice.apply('set_timer', 0)
+            configured = voice.apply('set_timer', 30)
+            queried = voice.apply('timer_status')
+            self.assertEqual(notices, [('set_timer', configured), ('timer_status', queried)])
+        finally:
+            bridge.close()

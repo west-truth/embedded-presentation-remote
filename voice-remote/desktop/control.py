@@ -20,6 +20,7 @@ sys.path.insert(0, str(PROJECT))
 from api_keys import API_KEY_ENV, key_path, load_saved_key, save_key
 from timer_controller import PresentationTimer
 from timer_bridge import TimerBridge
+from timer_overlay import TIMER_EVENT_LABELS, TimerOverlay
 TEST_PDF = DESKTOP / "test-slides.pdf"
 TEST_TITLE = f"{TEST_PDF.name} - "
 VOICE_OPTIONS = {
@@ -96,7 +97,8 @@ class TestWindow(Gtk.ApplicationWindow):
         self.pdf_window = None
         self.viewer_pdf = None
         self.timer = PresentationTimer()
-        self.timer_bridge = TimerBridge(self.timer)
+        self.timer_overlay = TimerOverlay()
+        self.timer_bridge = TimerBridge(self.timer, self.queue_timer_notice)
 
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=14)
         self.add(panel)
@@ -299,19 +301,29 @@ class TestWindow(Gtk.ApplicationWindow):
     def refresh_timer(self):
         if self.closed:
             return False
-        self.show_timer(self.timer.snapshot())
-        for event in self.timer.poll_events():
-            label = {"MILESTONE_180": "3분 남음", "MILESTONE_120": "2분 남음",
-                     "MILESTONE_60": "1분 남음", "FINISHED": "시간 종료", "IDLE_RESET": "미사용 초기화"}.get(event, event)
+        events = self.timer.poll_events()
+        state = self.timer.snapshot()
+        self.show_timer(state)
+        for event in events:
+            label = TIMER_EVENT_LABELS.get(event, event)
             self.report(f"타이머: {label}")
+            self.timer_overlay.show(event, state)
         return True
+
+    def queue_timer_notice(self, action, state):
+        GLib.idle_add(self.show_timer_notice, action, state)
+
+    def show_timer_notice(self, action, state):
+        if not self.closed:
+            self.show_timer(state)
+            self.timer_overlay.show(action, state)
 
     def manual_timer(self, action):
         value = (self.timer_minutes.get_value_as_int()*60 + self.timer_seconds.get_value_as_int()
                  if action in ('set_timer', 'set_start_timer') else None)
         try:
             state = self.timer.apply(action, value)
-            self.show_timer(state)
+            self.show_timer_notice(action, state)
             labels = {'set_timer': '설정만 · 시작 안 함', 'set_start_timer': '설정 후 시작',
                       'start_timer': '시작 / 재개', 'pause_timer': '일시정지',
                       'reset_timer': '초기화', 'timer_status': '남은 시간 조회'}
@@ -571,6 +583,7 @@ class TestWindow(Gtk.ApplicationWindow):
             self.voice_thread.join(timeout=3)
         GLib.source_remove(self.timer_tick)
         self.timer_bridge.close()
+        self.timer_overlay.close()
 
 
 def activate(application):

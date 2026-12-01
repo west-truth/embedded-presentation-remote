@@ -1,4 +1,5 @@
 """W11 버튼 콜백 실습을 이용한 PDF 리모컨과 발표 타이머."""
+from contextlib import ExitStack
 from dataclasses import asdict
 import json
 import subprocess
@@ -94,7 +95,7 @@ def run_remote(args, model):
     import mygpio as GPIO
     from keyboard import VirtualKeyboard
 
-    with TemporaryDirectory() as directory, VirtualKeyboard() as keyboard:
+    with TemporaryDirectory() as directory, VirtualKeyboard() as keyboard, ExitStack() as cleanup:
         path = Path(directory) / "command.pcm"
         GPIO.setup(LED_PIN, GPIO.OUT)
         indicator = None
@@ -102,7 +103,13 @@ def run_remote(args, model):
             GPIO.output(LED_PIN, GPIO.LOW)
             if args.voice_tools is not None:
                 from status_indicator import StatusIndicator
-                indicator = StatusIndicator(GPIO, LED_PIN, args.voice_tools.timer)
+                timer = args.voice_tools.timer
+                timer_notice = None
+                if not getattr(timer, "external_status", False):
+                    from timer_overlay import standalone_overlay
+                    timer_notice = cleanup.enter_context(standalone_overlay())
+                    args.voice_tools.timer_notice = timer_notice
+                indicator = StatusIndicator(GPIO, LED_PIN, timer, timer_notice=timer_notice)
                 indicator.start()
             GPIO.setup(BUTTON_PIN, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
             GPIO.add_event_detect(BUTTON_PIN, GPIO.BOTH, callback=button_callback, bouncetime=40)

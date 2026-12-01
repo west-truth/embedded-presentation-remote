@@ -6,8 +6,9 @@ import time
 
 
 class StatusIndicator:
-    def __init__(self, gpio, pin, timer, clock=time.monotonic):
+    def __init__(self, gpio, pin, timer, clock=time.monotonic, timer_notice=None):
         self.gpio, self.pin, self.timer, self.clock = gpio, pin, timer, clock
+        self.timer_notice = timer_notice
         self.lock = threading.Lock()
         self.recording = False
         self.level = None
@@ -39,17 +40,21 @@ class StatusIndicator:
             if not getattr(self.timer, 'external_status', False):
                 print("TimerStatus " + json.dumps(state), flush=True)
             self.last_status = status
+        return state
 
     def refresh(self):
         with self.lock:
-            self._refresh_locked()
+            return self._refresh_locked()
 
     def _run(self):
         while not self.stopped.is_set():
             try:
-                self.refresh()
-                for event in self.timer.poll_events():
+                events = self.timer.poll_events()
+                state = self.refresh()
+                for event in events:
                     print(f"TimerEvent {event}", flush=True)
+                    if self.timer_notice is not None:
+                        self.timer_notice(event, state)
             except (OSError, ValueError):
                 logging.exception("타이머 표시 오류")
                 return
