@@ -57,8 +57,9 @@ class TimerOverlay:
         display = self.window.get_display()
         monitor = display.get_primary_monitor() or display.get_monitor(0)
         geometry = monitor.get_geometry()
-        width = self.window.get_preferred_size()[1].width
-        self.window.move(geometry.x + max(0, geometry.width - width - 20), geometry.y + 20)
+        size = self.window.get_preferred_size()[1]
+        self.window.resize(size.width, size.height)
+        self.window.move(geometry.x + max(0, geometry.width - size.width - 20), geometry.y + 20)
         self.window.show()
         self.window.get_window().raise_()
         if self.hide_source is not None:
