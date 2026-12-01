@@ -1,26 +1,55 @@
+from dataclasses import dataclass
 from datetime import timedelta
-import fcntl
 import os
+import queue
 import threading
 
-import gpiod
-from gpiod.line import Bias, Direction, Edge, Value
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+
+try:
+    import gpiod
+    from gpiod.line import Bias, Edge
+except ImportError:
+    gpiod = None
 
 IN = 1
 OUT = 0
 LOW = 0
 HIGH = 1
 
-PUD_DOWN = Bias.PULL_DOWN
-PUD_UP = Bias.PULL_UP
-PUD_OFF = Bias.DISABLED
-RISING = Edge.RISING
-FALLING = Edge.FALLING
-BOTH = Edge.BOTH
+if gpiod is not None:
+    PUD_DOWN, PUD_UP, PUD_OFF = Bias.PULL_DOWN, Bias.PULL_UP, Bias.DISABLED
+    RISING, FALLING, BOTH = Edge.RISING, Edge.FALLING, Edge.BOTH
+else:
+    PUD_DOWN, PUD_UP, PUD_OFF = "PULL_DOWN", "PULL_UP", "DISABLED"
+    RISING, FALLING, BOTH = "RISING", "FALLING", "BOTH"
 
 OUTPUT_DEVICE = "/dev/mygpio_output"
 GPIO_CHIP = "/dev/gpiochip0"
-SET_PIN = ord("G") << 8
+
+
+# W10처럼 명령 번호와 정수 인자 하나만 커널에 보낸다.
+MYGPIO_MAGIC = ord("G")
+SET_PIN = (MYGPIO_MAGIC << 8) | 0
+SET_TIMER_MS = (MYGPIO_MAGIC << 8) | 1
+
+
+@dataclass(frozen=True)
+class GPIOStatus:
+    pin: int
+    level: int
+    mode_name: str
+
+
+@dataclass(frozen=True)
+class GPIOEvent:
+    pin: int
+    edge: object
+    timestamp_ns: int
+    seqno: int
 
 output_fds = {}
 input_requests = {}
@@ -30,6 +59,8 @@ event_threads = {}
 
 def setup(pin, mode, pull_up_down=PUD_OFF):
     if mode == OUT:
+        if fcntl is None:
+            raise OSError("GPIO output requires Linux ioctl support")
         fd = os.open(OUTPUT_DEVICE, os.O_RDWR)
         try:
             fcntl.ioctl(fd, SET_PIN, pin)
@@ -38,7 +69,9 @@ def setup(pin, mode, pull_up_down=PUD_OFF):
             raise
         output_fds[pin] = fd
     elif mode == IN:
-        settings = gpiod.LineSettings(direction=Direction.INPUT, bias=pull_up_down)
+        if gpiod is None:
+            raise OSError("GPIO input requires libgpiod v2")
+        settings = gpiod.LineSettings(direction=gpiod.line.Direction.INPUT, bias=pull_up_down)
         input_requests[pin] = gpiod.request_lines(GPIO_CHIP, config={pin: settings})
         input_biases[pin] = pull_up_down
     else:
@@ -47,11 +80,17 @@ def setup(pin, mode, pull_up_down=PUD_OFF):
 
 def input(pin):
     value = input_requests[pin].get_value(pin)
-    return HIGH if value == Value.ACTIVE else LOW
+    return HIGH if value == gpiod.line.Value.ACTIVE else LOW
 
 
 def output(pin, value):
     os.write(output_fds[pin], b"1" if value == HIGH else b"0")
+
+
+def close_output(pin):
+    fd = output_fds.pop(pin, None)
+    if fd is not None:
+        os.close(fd)
 
 
 def read_output(pin):
@@ -61,18 +100,34 @@ def read_output(pin):
     return int(value)
 
 
-def _event_loop(pin, callback, stop_event):
-    request = input_requests[pin]
+def set_timer_ms(pin, remaining_ms):
+    fcntl.ioctl(output_fds[pin], SET_TIMER_MS, max(0, int(remaining_ms)))
+
+
+def clear_schedule(pin):
+    set_timer_ms(pin, 0)
+
+
+def get_status(pin):
+    level, mode_name = os.read(output_fds[pin], 32).decode().strip().split()
+    return GPIOStatus(pin, int(level), mode_name)
+
+
+def _event_loop(request, on_event, stop_event):
     while not stop_event.is_set():
         if request.wait_edge_events(timeout=0.1):
             for event in request.read_edge_events():
-                callback(pin)
+                on_event(event)
 
 
-def add_event_detect(pin, edge, callback, bouncetime=0):
+def _watch_edges(pin, edge, on_event, bouncetime):
+    if pin in event_threads:
+        stop_event, thread = event_threads.pop(pin)
+        stop_event.set()
+        thread.join()
     input_requests.pop(pin).release()
     settings = gpiod.LineSettings(
-        direction=Direction.INPUT,
+        direction=gpiod.line.Direction.INPUT,
         bias=input_biases[pin],
         edge_detection=edge,
         debounce_period=timedelta(milliseconds=bouncetime),
@@ -81,10 +136,25 @@ def add_event_detect(pin, edge, callback, bouncetime=0):
 
     stop_event = threading.Event()
     thread = threading.Thread(
-        target=_event_loop, args=(pin, callback, stop_event), daemon=True
+        target=_event_loop, args=(input_requests[pin], on_event, stop_event), daemon=True
     )
     event_threads[pin] = (stop_event, thread)
     thread.start()
+
+
+def add_event_detect(pin, edge, callback, bouncetime=0):
+    _watch_edges(pin, edge, lambda event: callback(pin), bouncetime)
+
+
+def open_event_queue(pin, edge=BOTH, bouncetime=40) -> queue.Queue:
+    events = queue.Queue()
+
+    def enqueue(event):
+        direction = RISING if event.event_type == event.Type.RISING_EDGE else FALLING
+        events.put(GPIOEvent(pin, direction, event.timestamp_ns, event.line_seqno))
+
+    _watch_edges(pin, edge, enqueue, bouncetime)
+    return events
 
 
 def cleanup():

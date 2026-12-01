@@ -8,6 +8,8 @@ import subprocess
 
 import numpy as np
 
+from alsa_meter import AlsaStreamMeter
+
 
 CARD = "Device"
 STATS = "iface=PCM,name=Mic Check Stats,device=0"
@@ -85,8 +87,7 @@ def analyze_pcm(pcm):
     noise = max(float(np.median(rms[:quiet_frames])), 1 / 32768)
     noise_dbfs = 20 * math.log10(noise)
     # Require speech to rise above the measured noise and the minimum usable input.
-    minimum_speech = max(noise * 10 ** (9 / 20), 10 ** (-50 / 20))
-    active = rms[quiet_frames:] >= minimum_speech
+    active = rms[quiet_frames:] >= minimum_speech_level(noise)
     speech_seconds = float(np.count_nonzero(active) * FRAME_SAMPLES / RATE)
     if speech_seconds < 0.4:
         return SpeechLevels(noise_dbfs, speech_seconds)
@@ -96,6 +97,10 @@ def analyze_pcm(pcm):
     max_dbfs = 20 * math.log10(float(np.max(frame_peaks)))
     clipped = np.count_nonzero((speech_frames == -32768) | (speech_frames == 32767))
     return SpeechLevels(noise_dbfs, speech_seconds, peak_dbfs, 100 * clipped / speech_frames.size, max_dbfs)
+
+
+def minimum_speech_level(noise):
+    return max(noise * 10 ** (9 / 20), 10 ** (-50 / 20))
 
 
 def measure():
@@ -141,6 +146,11 @@ def calibrate(start_setting, start_db, bounds=None, step_db=0.0):
                 accepted = True
                 status = "보정 완료" if adjusted else "현재 설정 유지"
                 print(f"{status} · 게인 {current_db:.2f} dB · 큰 말소리 {levels.peak_dbfs:.1f} dBFS")
+                minimum_speech = minimum_speech_level(10 ** (levels.noise_dbfs / 20))
+                threshold = max(1, min(1 << 30, round((minimum_speech * 32768) ** 2)))
+                with AlsaStreamMeter(f"hw:{CARD},0") as meter:
+                    if meter.available and meter.set_energy_threshold(threshold):
+                        print(f"커널 발화 에너지 기준 적용 · {threshold}", flush=True)
                 return
             if attempt == 2:
                 print("세 번 측정했지만 큰 말소리가 목표 범위에 들지 않았습니다.")

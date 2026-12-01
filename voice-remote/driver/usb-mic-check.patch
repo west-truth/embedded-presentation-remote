@@ -4,7 +4,7 @@
  	unsigned long flags;
  	unsigned int speed;		/* USB_SPEED_XXX */
  
-+	/* First five seconds of this capture, in native S16_LE mono samples. */
++	/* First five seconds for legacy Mic Check Stats. */
 +	bool mic_meter;
 +	unsigned int mic_peak;
 +	unsigned int mic_clipped;
@@ -13,61 +13,172 @@
  	u64 formats;			/* format bitmasks (all or'ed) */
  	unsigned int num_formats;		/* number of supported audio formats (list) */
  	struct list_head fmt_list;	/* format list */
+@@ -199,6 +205,22 @@
+ 	bool trigger_tstamp_pending_update; /* trigger timestamp being updated from initial estimate */
+ 	bool lowlatency_playback;	/* low-latency playback mode */
+ 	struct media_ctl *media_ctl;
++
++	/* Per-capture stream stats (energy_threshold persists across starts). */
++	unsigned int capture_seq;
++	unsigned int stream_frames;
++	unsigned int total_windows;
++	unsigned int active_windows;
++	unsigned int clip_windows;
++	unsigned int stream_peak;
++	unsigned int stream_clipped;
++	unsigned int stream_rate;
++	unsigned int energy_threshold;
++
++	/* 20 ms energy window accumulator across USB packets. */
++	unsigned int win_frames;
++	u64 win_sq[2];
++	bool win_clipped;
+ };
+ 
+ struct snd_usb_stream {
 --- a/sound/usb/stream.c
 +++ b/sound/usb/stream.c
-@@ -72,6 +72,36 @@
+@@ -72,6 +72,129 @@
  	}
  }
  
-+/* One read returns a consistent snapshot for this PCM device. */
-+static int mic_stats_info(struct snd_kcontrol *ctl, struct snd_ctl_elem_info *info)
++static int mic_check_info(struct snd_kcontrol *ctl, struct snd_ctl_elem_info *info)
 +{
 +	info->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
 +	info->count = 3;
 +	info->value.integer.min = 0;
-+	info->value.integer.max = 48000 * 5;
++	info->value.integer.max = INT_MAX;
 +	return 0;
 +}
 +
-+static int mic_stats_get(struct snd_kcontrol *ctl, struct snd_ctl_elem_value *value)
++static int mic_stream_info(struct snd_kcontrol *ctl, struct snd_ctl_elem_info *info)
++{
++	info->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
++	info->count = 8;
++	info->value.integer.min = 0;
++	info->value.integer.max = INT_MAX;
++	return 0;
++}
++
++static int mic_threshold_info(struct snd_kcontrol *ctl, struct snd_ctl_elem_info *info)
++{
++	info->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
++	info->count = 1;
++	info->value.integer.min = 1;
++	info->value.integer.max = 1U << 30;
++	return 0;
++}
++
++static int mic_check_get(struct snd_kcontrol *ctl, struct snd_ctl_elem_value *value)
 +{
 +	struct snd_usb_substream *subs = snd_kcontrol_chip(ctl);
 +	long *result = value->value.integer.value;
++	unsigned long flags;
 +
-+	guard(spinlock_irqsave)(&subs->lock);
++	spin_lock_irqsave(&subs->lock, flags);
 +	result[0] = subs->mic_peak;
 +	result[1] = subs->mic_clipped;
 +	result[2] = subs->mic_samples;
++	spin_unlock_irqrestore(&subs->lock, flags);
 +	return 0;
 +}
 +
-+static const struct snd_kcontrol_new mic_stats_control = {
++static int mic_stream_get(struct snd_kcontrol *ctl, struct snd_ctl_elem_value *value)
++{
++	struct snd_usb_substream *subs = snd_kcontrol_chip(ctl);
++	long *result = value->value.integer.value;
++	unsigned long flags;
++
++	spin_lock_irqsave(&subs->lock, flags);
++	result[0] = subs->capture_seq;
++	result[1] = subs->stream_frames;
++	result[2] = subs->total_windows;
++	result[3] = subs->active_windows;
++	result[4] = subs->clip_windows;
++	result[5] = subs->stream_peak;
++	result[6] = subs->stream_clipped;
++	result[7] = subs->stream_rate;
++	spin_unlock_irqrestore(&subs->lock, flags);
++	return 0;
++}
++
++static int mic_threshold_get(struct snd_kcontrol *ctl, struct snd_ctl_elem_value *value)
++{
++	struct snd_usb_substream *subs = snd_kcontrol_chip(ctl);
++	unsigned long flags;
++
++	spin_lock_irqsave(&subs->lock, flags);
++	value->value.integer.value[0] = subs->energy_threshold;
++	spin_unlock_irqrestore(&subs->lock, flags);
++	return 0;
++}
++
++static int mic_threshold_put(struct snd_kcontrol *ctl, struct snd_ctl_elem_value *value)
++{
++	struct snd_usb_substream *subs = snd_kcontrol_chip(ctl);
++	long threshold = value->value.integer.value[0];
++	unsigned long flags;
++
++	if (threshold < 1 || threshold > (1U << 30))
++		return -EINVAL;
++	spin_lock_irqsave(&subs->lock, flags);
++	subs->energy_threshold = threshold;
++	spin_unlock_irqrestore(&subs->lock, flags);
++	return 1;
++}
++
++static const struct snd_kcontrol_new mic_check_control = {
 +	.iface = SNDRV_CTL_ELEM_IFACE_PCM,
 +	.name = "Mic Check Stats",
 +	.access = SNDRV_CTL_ELEM_ACCESS_READ | SNDRV_CTL_ELEM_ACCESS_VOLATILE,
-+	.info = mic_stats_info,
-+	.get = mic_stats_get,
++	.info = mic_check_info,
++	.get = mic_check_get,
 +};
++
++static const struct snd_kcontrol_new mic_stream_control = {
++	.iface = SNDRV_CTL_ELEM_IFACE_PCM,
++	.name = "Mic Stream Stats",
++	.access = SNDRV_CTL_ELEM_ACCESS_READ | SNDRV_CTL_ELEM_ACCESS_VOLATILE,
++	.info = mic_stream_info,
++	.get = mic_stream_get,
++};
++
++static const struct snd_kcontrol_new mic_threshold_control = {
++	.iface = SNDRV_CTL_ELEM_IFACE_PCM,
++	.name = "Mic Energy Threshold",
++	.access = SNDRV_CTL_ELEM_ACCESS_READWRITE,
++	.info = mic_threshold_info,
++	.get = mic_threshold_get,
++	.put = mic_threshold_put,
++};
++
++static void add_mic_control(struct snd_usb_substream *subs,
++			    const struct snd_kcontrol_new *template)
++{
++	struct snd_usb_stream *as = subs->stream;
++	struct snd_kcontrol *ctl = snd_ctl_new1(template, subs);
++
++	if (!ctl)
++		return;
++	ctl->id.device = as->pcm->device;
++	if (snd_ctl_add(as->chip->card, ctl) < 0)
++		dev_warn(&subs->dev->dev, "could not register %s\n", template->name);
++}
 +
  /*
   * initialize the substream instance.
   */
-@@ -114,6 +144,19 @@
+@@ -114,6 +237,14 @@
  	}
  
  	snd_usb_preallocate_buffer(subs);
-+
-+	if (stream == SNDRV_PCM_STREAM_CAPTURE &&
-+	    as->chip->usb_id == USB_ID(0x08bb, 0x2902)) {
-+		struct snd_kcontrol *ctl = snd_ctl_new1(&mic_stats_control, subs);
-+
-+		if (ctl) {
-+			ctl->id.device = as->pcm->device;
-+			if (snd_ctl_add(as->chip->card, ctl) == 0)
-+				subs->mic_meter = true;
-+		}
-+		if (!subs->mic_meter)
-+			dev_warn(&subs->dev->dev, "could not register Mic Check Stats\n");
++	if (stream == SNDRV_PCM_STREAM_CAPTURE) {
++		subs->energy_threshold = 9664;
++		subs->mic_meter = (as->chip->usb_id == USB_ID(0x08bb, 0x2902));
++		if (subs->mic_meter)
++			add_mic_control(subs, &mic_check_control);
++		add_mic_control(subs, &mic_stream_control);
++		add_mic_control(subs, &mic_threshold_control);
 +	}
  }
  
@@ -82,36 +193,107 @@
  #include <linux/ratelimit.h>
  #include <linux/usb.h>
  #include <linux/usb/audio.h>
-@@ -1311,6 +1312,28 @@
+@@ -1311,6 +1312,99 @@
  	return 0;
  }
  
-+/* Called under subs->lock, once per received USB packet. */
++static bool mic_format_supported(const struct snd_pcm_runtime *runtime)
++{
++	return runtime->format == SNDRV_PCM_FORMAT_S16_LE &&
++	       (runtime->channels == 1 || runtime->channels == 2) &&
++	       runtime->rate >= 8000 && runtime->rate <= 96000;
++}
++
++/* 새 녹음이 시작될 때 카운터를 초기화한다 (energy_threshold는 유지). */
++static void reset_mic_capture(struct snd_usb_substream *subs,
++			      const struct snd_pcm_runtime *runtime)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&subs->lock, flags);
++	subs->capture_seq++;
++	subs->stream_frames = 0;
++	subs->total_windows = 0;
++	subs->active_windows = 0;
++	subs->clip_windows = 0;
++	subs->stream_peak = 0;
++	subs->stream_clipped = 0;
++	subs->stream_rate = mic_format_supported(runtime) ? runtime->rate : 0;
++
++	subs->win_frames = 0;
++	subs->win_sq[0] = 0;
++	subs->win_sq[1] = 0;
++	subs->win_clipped = false;
++
++	subs->mic_peak = 0;
++	subs->mic_clipped = 0;
++	subs->mic_samples = 0;
++	spin_unlock_irqrestore(&subs->lock, flags);
++}
++
++/* USB 오디오 패킷이 도착할 때마다 20ms 단위로 에너지와 클리핑을 센다. */
 +static void measure_mic_packet(struct snd_usb_substream *subs,
-+			       struct snd_pcm_runtime *runtime,
++			       const struct snd_pcm_runtime *runtime,
 +			       const u8 *data, unsigned int bytes)
 +{
-+	unsigned int count, i;
++	unsigned int channels = runtime->channels;
++	unsigned int frames, window_target, legacy_limit;
++	unsigned int i, ch;
++	u64 max_sq;
 +
-+	if (!subs->mic_meter || runtime->format != SNDRV_PCM_FORMAT_S16_LE ||
-+	    runtime->channels != 1 || runtime->rate > 48000)
++	if (!mic_format_supported(runtime))
 +		return;
 +
-+	count = min(bytes / 2, 5 * runtime->rate - subs->mic_samples);
-+	for (i = 0; i < count; i++) {
-+		int sample = (s16)get_unaligned_le16(data + 2 * i);
++	frames = bytes / (channels * sizeof(s16));
++	window_target = runtime->rate / 50U;
++	legacy_limit = 5U * runtime->rate * channels;
++	subs->stream_frames += frames;
 +
-+		subs->mic_peak = max(subs->mic_peak, (unsigned int)abs(sample));
-+		if (sample == -32768 || sample == 32767)
-+			subs->mic_clipped++;
++	for (i = 0; i < frames; i++) {
++		for (ch = 0; ch < channels; ch++) {
++			s16 sample = (s16)get_unaligned_le16(data);
++			unsigned int mag = (unsigned int)abs((int)sample);
++			bool clipped = (sample == -32768 || sample == 32767);
++
++			data += sizeof(s16);
++			if (subs->mic_meter && subs->mic_samples < legacy_limit) {
++				if (mag > subs->mic_peak)
++					subs->mic_peak = mag;
++				if (clipped)
++					subs->mic_clipped++;
++				subs->mic_samples++;
++			}
++			if (mag > subs->stream_peak)
++				subs->stream_peak = mag;
++			if (clipped) {
++				subs->stream_clipped++;
++				subs->win_clipped = true;
++			}
++			subs->win_sq[ch] += (u64)mag * mag;
++		}
++
++		subs->win_frames++;
++		if (subs->win_frames < window_target)
++			continue;
++
++		max_sq = max(subs->win_sq[0], subs->win_sq[1]);
++		subs->total_windows++;
++		if (max_sq >= (u64)window_target * subs->energy_threshold)
++			subs->active_windows++;
++		if (subs->win_clipped)
++			subs->clip_windows++;
++
++		subs->win_frames = 0;
++		subs->win_sq[0] = 0;
++		subs->win_sq[1] = 0;
++		subs->win_clipped = false;
 +	}
-+	subs->mic_samples += count;
 +}
 +
  /* Since a URB can handle only a single linear buffer, we must use double
   * buffering when the data to be transferred overflows the buffer boundary.
   * To avoid inconsistencies when updating hwptr_done, we use double buffering
-@@ -1367,6 +1390,8 @@
+@@ -1367,6 +1461,8 @@
  		}
  		/* update the current pointer */
  		scoped_guard(spinlock_irqsave, &subs->lock) {
@@ -120,15 +302,11 @@
  			oldptr = subs->hwptr_done;
  			subs->hwptr_done += bytes;
  			if (subs->hwptr_done >= subs->buffer_bytes)
-@@ -1773,6 +1798,11 @@
+@@ -1773,6 +1869,7 @@
  
  	switch (cmd) {
  	case SNDRV_PCM_TRIGGER_START:
-+		scoped_guard(spinlock_irqsave, &subs->lock) {
-+			subs->mic_peak = 0;
-+			subs->mic_clipped = 0;
-+			subs->mic_samples = 0;
-+		}
++		reset_mic_capture(subs, substream->runtime);
  		err = start_endpoints(subs);
  		if (err < 0)
  			return err;

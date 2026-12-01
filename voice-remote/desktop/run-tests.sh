@@ -22,25 +22,42 @@ prepare_keyboard() {
 test_led() {
     prepare_gpio
     "$python" - <<'PY'
+import errno
+import os
 import time
 import mygpio as gpio
 
-gpio.setup(18, gpio.OUT)
-try:
-    gpio.output(18, gpio.HIGH)
-    on = gpio.read_output(18)
-    time.sleep(2)
-    gpio.output(18, gpio.LOW)
-    off = gpio.read_output(18)
-finally:
+def check_led(pin, seconds):
     try:
-        gpio.output(18, gpio.LOW)
+        for level in (gpio.HIGH, gpio.LOW):
+            gpio.output(pin, level)
+            readback = gpio.read_output(pin)
+            status = gpio.get_status(pin)
+            if readback != level:
+                raise SystemExit(f"GPIO{pin} 예상 레벨 {level}, 1바이트 읽기값 {readback}")
+            if status.pin != pin or status.level != level or status.mode_name != "MANUAL":
+                raise SystemExit(f"GPIO{pin} 예상 상태 '{level} MANUAL', 읽은 상태 {status}")
+            if level == gpio.HIGH:
+                time.sleep(seconds)
     finally:
-        gpio.cleanup()
+        try:
+            gpio.output(pin, gpio.LOW)
+        finally:
+            gpio.close_output(pin)
+    print(f"GPIO{pin} ON/OFF 읽기값 및 상태 확인. 실제 LED도 켜졌다 꺼졌는지 확인하세요.")
 
-if (on, off) != (1, 0):
-    raise SystemExit(f"핀 읽기값이 예상과 다릅니다. ON {on}, OFF {off}")
-print(f"핀 읽기값 ON {on}, OFF {off}. 실제 LED도 켜졌다 꺼졌는지 확인하세요.")
+gpio.setup(18, gpio.OUT)
+check_led(18, 2)
+timer_pin = int(os.environ.get("VOICE_TIMER_LED_PIN", "23"))
+if timer_pin > 0 and timer_pin != 18:
+    try:
+        gpio.setup(timer_pin, gpio.OUT)
+    except OSError as error:
+        if error.errno != errno.EBUSY:
+            raise
+        print(f"GPIO{timer_pin} 배타 소유권 보호 동작 확인(EBUSY)")
+    else:
+        check_led(timer_pin, 0.3)
 PY
 }
 

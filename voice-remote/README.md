@@ -38,7 +38,14 @@ cd ~/Project/voice-remote
 
 보드에서 측정값을 직접 확인할 때는 `amixer -c Device cget "iface=PCM,name=Mic Check Stats,device=0"`를 실행한다. 해당 마이크의 다음 녹음이 시작되면 측정값이 초기화되므로, 음성 리모컨을 쓰기 전에 점검한다.
 
-수업의 BCM 번호를 사용한다. 버튼은 GPIO17(물리 11번 핀)과 3.3 V에 연결하고, 입력은 내부 풀다운을 사용한다. LED는 GPIO18(물리 12번 핀)과 GND 사이에 220 Ω 저항을 직렬로 넣는다. USB 마이크를 꽂고 발표 화면은 Pi에 연결한다.
+수업의 BCM 번호를 사용한다. 버튼은 GPIO17(물리 11번 핀)과 3.3 V에 연결하고, 입력은 내부 풀다운을 사용한다. 녹음 준비 표시용 LED는 GPIO18(물리 12번 핀)과 GND 사이에, 발표 타이머 마감 경고용 여분 LED는 GPIO23(물리 16번 핀, `--timer-led-pin` 또는 `VOICE_TIMER_LED_PIN`으로 변경 가능)과 GND 사이에 각각 220 Ω 저항을 직렬로 넣는다. USB 마이크를 꽂고 발표 화면은 Pi에 연결한다.
+
+버튼 1개(GPIO17)는 커널 `/dev/gpiochip0` 에지 타임스탬프(`timestamp_ns`)를 이용해 **3단 조작**으로 동작한다:
+- **짧게 1번 클릭 (< 250ms)**: 무음으로 다음 슬라이드(`NEXT`) 이동 (220ms 더블클릭 확인 후 즉시 전송)
+- **빠르게 2번 더블클릭 (220ms 이내)**: 무음으로 이전 슬라이드(`PREVIOUS`) 이동
+- **길게 누르기 (≥ 250ms 유지)**: PTT 음성 녹음 진입 — USB 마이크의 새 캡처 회차(`capture_seq`)에서 첫 PCM 패킷이 도착하면 GPIO18 LED가 켜지고, 버튼을 떼면 20ms 구간 에너지(`active_windows`)와 포화 구간(`clip_windows`)을 확인한 뒤 백그라운드 음성 워커가 명령을 처리한다(무음이면 API 호출을 생략하고, 판단 중 버튼으로 페이지를 옮기면 이전 음성 페이지 이동은 취소한다).
+
+발표 타이머용 GPIO23 LED는 테스트 창(`control.py`, 또는 단독 CLI의 `TimerLedController`)이 배타적으로 소유하며(`-EBUSY` 중복 점유 방지), 커널 `mygpio_output.ko`의 `SET_TIMER_MS`(`hrtimer`, 남은 시간 ms 전달)로 마감 1분 전(2Hz 점멸)과 종료 시각(8Hz 5초 점멸 후 소등)을 예약한다. 음성 테스트 프로세스를 종료하거나 앱이 바빠도 커널 타이머가 예약된 시각에 마감 점멸을 구동한다.
 
 team8 Pi 바탕화면의 **MuPDF**를 열면 PDF 파일을 고를 수 있다. 파란 마이크 아이콘 **Voice Remote Test**에는 **LED 2초 켜기**, **12쪽 이동 테스트**, **음성 테스트 시작** 버튼이 있다. 버튼을 누르면 테스트가 바로 시작되고 상태와 실행 로그가 같은 창에 표시된다. 12쪽 이동 테스트는 샘플 PDF의 1쪽을 연 후 가상 키보드로 12쪽을 요청하고 MuPDF가 표시한 쪽수를 확인한다. 음성 테스트는 같은 버튼으로 종료한다.
 
@@ -102,10 +109,11 @@ Jev 모드의 PDF 내용 찾기에는 Gemini 키도 사용한다.
 Pi가 녹음, 로컬 음성 인식, PDF와 타이머 조작을 맡는다. Gemini와 Jev를 선택하면
 Pi에서 Google 또는 OpenRouter API에 직접 접속한다. 기본 문장·영어 숫자 모드는 오프라인에서 동작한다.
 
-프로젝트 루트에서 팀 보드용 드라이버를 빌드한다. 결과는 `cross-compile/output/voice-remote/mygpio_output.ko`에 생성된다.
+프로젝트 루트에서 팀 보드용 GPIO 드라이버와 USB 오디오 모듈을 빌드한다. 결과는 `cross-compile/output/voice-remote/mygpio_output.ko` 및 `snd-usb-audio.ko`에 생성된다.
 
 ```powershell
 wsl -d Ubuntu -u root -- bash ./cross-compile/build-team8.sh voice-remote
+wsl -d Ubuntu -u root -- bash ./cross-compile/build-team8.sh mic-check
 ```
 
 Pi에서 `voice-remote` 디렉터리로 이동한 뒤 Python 환경과 모델을 준비한다.

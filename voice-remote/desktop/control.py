@@ -17,7 +17,9 @@ from gi.repository import Gdk, GLib, Gtk
 DESKTOP = Path(__file__).resolve().parent
 PROJECT = DESKTOP.parent
 sys.path.insert(0, str(PROJECT))
+import mygpio as GPIO
 from api_keys import API_KEY_ENV, key_path, load_saved_key, save_key
+from status_indicator import TimerLedController
 from timer_controller import PresentationTimer
 from timer_bridge import TimerBridge
 from timer_overlay import TIMER_EVENT_LABELS, TimerOverlay
@@ -99,6 +101,8 @@ class TestWindow(Gtk.ApplicationWindow):
         self.timer = PresentationTimer()
         self.timer_overlay = TimerOverlay()
         self.timer_bridge = TimerBridge(self.timer, self.queue_timer_notice)
+        timer_pin = int(os.environ.get("VOICE_TIMER_LED_PIN", "23"))
+        self.timer_led = TimerLedController(GPIO, pin=timer_pin if timer_pin != 18 else 0)
 
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=14)
         self.add(panel)
@@ -196,7 +200,7 @@ class TestWindow(Gtk.ApplicationWindow):
             button.connect("clicked", lambda _, a=action: self.manual_timer(a))
             row.pack_start(button, True, True, 0)
         timer_box.pack_start(row, False, False, 0)
-        self.timer_label = Gtk.Label(label="타이머 미설정", xalign=0)
+        self.timer_label = Gtk.Label(label="타이머 미설정", xalign=0, wrap=True)
         timer_box.pack_start(self.timer_label, False, False, 0)
         panel.pack_start(timer_frame, False, False, 0)
 
@@ -295,8 +299,10 @@ class TestWindow(Gtk.ApplicationWindow):
                   "RUNNING": "진행 중", "FINISHED": "종료"}
         minutes, seconds = divmod(state["remaining_seconds"], 60)
         elapsed_m, elapsed_s = divmod(state["elapsed_seconds"], 60)
+        self.timer_led.sync(state)
+        led_info = self.timer_led.format_status(self.timer_led.read_status()) if self.timer_led.available else ""
         self.timer_label.set_text(f"발표 타이머 · {labels[state['state']]} · 남음 {minutes:02}:{seconds:02}"
-                                 f" / 경과 {elapsed_m:02}:{elapsed_s:02}")
+                                 f" / 경과 {elapsed_m:02}:{elapsed_s:02}" + (f" · {led_info}" if led_info else ""))
 
     def refresh_timer(self):
         if self.closed:
@@ -315,7 +321,8 @@ class TestWindow(Gtk.ApplicationWindow):
 
     def show_timer_notice(self, action, state):
         if not self.closed:
-            self.show_timer(state)
+            # A queued bridge notice can arrive after a newer manual action.
+            self.show_timer(self.timer.snapshot())
             self.timer_overlay.show(action, state)
 
     def manual_timer(self, action):
@@ -488,7 +495,22 @@ class TestWindow(Gtk.ApplicationWindow):
                             saved_log.write(line)
                         status = None
                         if "Ready." in line:
-                            status = f"버튼을 누르고 LED가 켜지면 ‘{example}’라고 말한 뒤 떼세요."
+                            status = f"짧게 클릭: 다음 · 더블클릭: 이전 · 길게 누르고 LED 켜지면 ‘{example}’ 발화"
+                        elif match := re.fullmatch(r"Button (NEXT|PREVIOUS) keys sent\s*", line):
+                            status = f"버튼 조작: {'다음' if match[1] == 'NEXT' else '이전'} 슬라이드 키 전송"
+                            page, total = page_info(window, pdf)
+                            if page is not None:
+                                status += f" · 현재 화면: {page}/{total}쪽"
+                            line = status
+                        elif line.startswith("MicStats "):
+                            try:
+                                stats = json.loads(line.removeprefix("MicStats "))
+                                line = (f"USB 계측 · 활성 구간 {stats['active_windows']}/{stats['windows']}"
+                                        f" · 최대 {stats['peak_pct']}% · 클리핑 {stats['clip_windows']}구간")
+                            except (ValueError, KeyError, TypeError):
+                                pass  # Preserve the raw diagnostic in the log.
+                        elif line.startswith("MicWarning "):
+                            line = status = line.removeprefix("MicWarning ").strip()
                         elif "Recording started" in line:
                             status = "녹음 중. 말한 뒤 버튼을 떼세요."
                         elif "Recording stopped" in line:
@@ -582,6 +604,7 @@ class TestWindow(Gtk.ApplicationWindow):
         if self.voice_thread is not None:
             self.voice_thread.join(timeout=3)
         GLib.source_remove(self.timer_tick)
+        self.timer_led.close()
         self.timer_bridge.close()
         self.timer_overlay.close()
 

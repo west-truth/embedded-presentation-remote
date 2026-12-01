@@ -59,7 +59,7 @@ class PresentationTimer:
             return {"state": self.state, "duration_seconds": self.duration,
                     "remaining_seconds": math.ceil(self.remaining),
                     "elapsed_seconds": max(0, int(self.duration - self.remaining)),
-                    "finished_at": self.finished_at, "revision": self.revision}
+                    "deadline": self.deadline, "finished_at": self.finished_at, "revision": self.revision}
 
     def apply(self, action, seconds=None, expected_revision=None, now=None):
         """Explicit, idempotent actions: repeating start never pauses a running timer."""

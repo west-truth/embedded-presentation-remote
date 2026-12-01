@@ -44,6 +44,7 @@ def launch(run_remote):
     parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--threads", type=int)
     parser.add_argument("--alsa-device", default="plughw:CARD=Device,DEV=0")
+    parser.add_argument("--timer-led-pin", type=int, default=int(os.environ.get("VOICE_TIMER_LED_PIN", "23")))
     parser.add_argument("--decision-min-confidence", type=float, default=0.8,
                         help="Gemini 원음 Decisions 모드의 실행 신뢰도 기준 (기본 0.8)")
     checks = parser.add_mutually_exclusive_group()
