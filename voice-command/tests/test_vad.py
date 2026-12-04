@@ -51,19 +51,50 @@ class EnergyVadTests(unittest.TestCase):
                 samples[onset:onset + length] = 0
 
     def test_quiet_and_short_utterances_get_padded_crops(self):
-        cases = ((4000, 1200, 1900, -49), (1000, 300, 200, -45))
-        for total, start, duration, dbfs in cases:
+        cases = ((4000, 1200, 1900, -49, 850, 3400), (1000, 300, 200, -45, 0, 800))
+        for total, start, duration, dbfs, crop_start, crop_end in cases:
             with self.subTest(total=total, duration=duration):
                 samples = np.full(total * 16, .125, dtype=np.float32)
                 samples[start * 16:(start + duration) * 16] += tone(duration * 16, dbfs)
                 result = self.detector.detect(samples)
                 self.assertIsNone(result.skip_reason)
                 self.assertEqual((result.speech_ms, result.cropped_ms, result.total_ms),
-                                 (duration, duration + 250, total))
-                self.assertEqual((result.start_ms, result.end_ms), (start - 100, start + duration + 150))
+                                 (duration, crop_end - crop_start, total))
+                self.assertEqual((result.start_ms, result.end_ms), (crop_start, crop_end))
                 self.assertEqual(result.samples.dtype, np.float32)
-                np.testing.assert_array_equal(result.samples,
-                                              (samples - samples.mean())[result.start_ms * 16:result.end_ms * 16])
+                expected = vad._remove_dc_and_rumble(samples)[crop_start * 16:crop_end * 16]
+                np.testing.assert_array_equal(result.samples, np.pad(expected, (2400, 2400)))
+
+    def test_startup_rumble_and_dc_are_attenuated_without_losing_speech(self):
+        pop_length = SAMPLE_RATE // 10
+        time = np.arange(pop_length) / SAMPLE_RATE
+        samples = np.full(SAMPLE_RATE, .3, dtype=np.float32)
+        samples[:pop_length] += .05 * np.sin(2 * np.pi * 25 * time)
+
+        filtered = vad._remove_dc_and_rumble(samples)
+        self.assertEqual(filtered.dtype, np.float32)
+        interior = slice(128, pop_length - 128)
+        self.assertLess(np.linalg.norm(filtered[interior]),
+                        .26 * np.linalg.norm(samples[interior] - np.float32(.3)))
+        np.testing.assert_array_equal(filtered[pop_length + 128:], 0)
+
+        click = np.zeros_like(samples)
+        click[2 * vad.ENERGY_FRAME - 8:2 * vad.ENERGY_FRAME + 8] = .9
+        for label, noise in (("pop", samples), ("fan", tone(SAMPLE_RATE, -37, 100)), ("click", click)):
+            with self.subTest(noise=label):
+                result = self.detector.detect(noise)
+                self.assertIsNone(result.samples)
+                self.assertEqual(result.skip_reason, "발화를 감지하지 못했습니다.")
+                self.assertEqual(result.speech_ms, 0)
+
+        samples[4800:8000] += tone(3200, -35)
+        self.assertEqual(self.detector.detect(samples).speech_ms, 200)
+
+    def test_short_rumble_filter_uses_dc_mean(self):
+        samples = np.array([.25, .5, .75])
+        filtered = vad._remove_dc_and_rumble(samples)
+        self.assertEqual(filtered.dtype, np.float32)
+        np.testing.assert_array_equal(filtered, [-.25, 0, .25])
 
     def test_short_clip_full_of_speech_does_not_bias_its_noise_floor(self):
         samples = dense_utterance()
@@ -101,8 +132,7 @@ class EnergyVadTests(unittest.TestCase):
         self.assertEqual(samples[6000], -1)
         result = self.detector.detect(samples)
         self.assertEqual(result.clipped_ratio, 48 / 16000)
-        np.testing.assert_array_equal(result.samples,
-                                      (samples - samples.mean())[result.start_ms * 16:result.end_ms * 16])
+        self.assertIsNotNone(result.samples)
 
     def test_too_short_and_fully_clipped_recordings_are_rejected(self):
         samples = np.full(124 * 16, .01, dtype=np.float32)
@@ -116,6 +146,26 @@ class EnergyVadTests(unittest.TestCase):
 
 
 class SileroVadTests(unittest.TestCase):
+    def test_delayed_detection_preserves_onset_and_pads_both_edges(self):
+        samples = np.zeros(650 * 16, dtype=np.float32)
+        samples[:108 * 16] = tone(108 * 16, -42, 2400)
+        samples[208 * 16:450 * 16] = tone((450 - 208) * 16, -30)
+        detector = vad.SpeechDetector()
+        with patch.object(detector, "_silero", return_value=Mock()), \
+                patch.object(detector, "_silero_segments", return_value=[(208 * 16, 450 * 16)]):
+            result = detector.detect(samples)
+
+        self.assertEqual(result.method, "silero_vad")
+        self.assertEqual((result.start_ms, result.end_ms, result.cropped_ms), (0, 650, 650))
+        self.assertEqual(result.speech_ms, 242)
+        self.assertEqual(vad.EDGE_PAD, 2400)
+        self.assertEqual(len(result.samples), len(samples) + 2 * vad.EDGE_PAD)
+        np.testing.assert_array_equal(result.samples[:vad.EDGE_PAD], 0)
+        np.testing.assert_array_equal(result.samples[-vad.EDGE_PAD:], 0)
+        np.testing.assert_array_equal(result.samples[vad.EDGE_PAD:-vad.EDGE_PAD],
+                                      vad._remove_dc_and_rumble(samples))
+        self.assertGreater(float(np.max(np.abs(result.samples[vad.EDGE_PAD:vad.EDGE_PAD + 108 * 16]))), .01)
+
     def test_finds_explicit_local_and_sibling_models(self):
         with TemporaryDirectory() as folder:
             project = Path(folder) / "voice-command"
@@ -198,8 +248,8 @@ class SileroVadTests(unittest.TestCase):
             result = vad.SpeechDetector().detect(samples)
 
         self.assertEqual(vars(config.silero_vad), {"model": vad.MODEL_NAME, "window_size": 512,
-                                                 "min_speech_duration": .12, "min_silence_duration": .25,
-                                                 "threshold": .45})
+                                                 "min_speech_duration": .08, "min_silence_duration": .25,
+                                                 "threshold": .30})
         self.assertEqual((config.sample_rate, config.num_threads, config.provider), (16000, 1, "cpu"))
         detector.reset.assert_called_once()
         detector.flush.assert_called_once()
@@ -208,6 +258,7 @@ class SileroVadTests(unittest.TestCase):
         self.assertEqual(detector.accept_waveform.call_count, 32)
         self.assertTrue(all(len(call.args[0]) == 512 for call in detector.accept_waveform.call_args_list))
         self.assertEqual(result.method, "silero_vad")
-        self.assertEqual((result.speech_ms, result.cropped_ms, result.total_ms), (250, 850, 1000))
-        self.assertEqual((result.start_ms, result.end_ms), (100, 950))
-        np.testing.assert_array_equal(result.samples, (samples - samples.mean())[1600:15200])
+        self.assertEqual((result.speech_ms, result.cropped_ms, result.total_ms), (250, 1000, 1000))
+        self.assertEqual((result.start_ms, result.end_ms), (0, 1000))
+        expected = vad._remove_dc_and_rumble(samples)
+        np.testing.assert_array_equal(result.samples, np.pad(expected, (2400, 2400)))

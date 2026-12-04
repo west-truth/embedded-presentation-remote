@@ -183,6 +183,52 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.controller.snapshot()["mic_stats"]["capture_seq"], 4)
         self.keyboard.send_command.assert_called_once_with(1)
 
+    def test_ptt_reads_stats_once_at_startup_and_after_each_recording(self):
+        edges, jobs, stop = Mock(), Queue(), threading.Event()
+        process = Mock(poll=Mock(return_value=None))
+        reader = Mock(check_released=Mock(return_value=True))
+        operations = Mock()
+        previous = MicStreamStats(3, 0, 0, 0, 0, 0, 0, 0)
+        fresh = MicStreamStats(4, 8000, 25, 20, 0, 10000, 0, 16000)
+        failed = MicStreamStats(5, 1600, 5, 0, 0, 0, 0, 16000)
+        latest = MicStreamStats(6, 8000, 25, 22, 0, 10000, 0, 16000)
+        operations.read_stats.side_effect = [previous, fresh, None, fresh, failed, failed, latest]
+        statuses = [0, 0, 0, 1, 0, 0]
+        operations.stop_recording.side_effect = statuses
+        actions = iter(["PTT_START"] * len(statuses))
+
+        def next_action(stop_event):
+            action = next(actions, None)
+            if action is None:
+                stop_event.set()
+            return action
+
+        def start_recording(path, device):
+            path.write_bytes(self.voice_pcm(4000))
+            return process
+
+        reader.next_action.side_effect = next_action
+        operations.start_recording.side_effect = start_recording
+        with TemporaryDirectory() as folder, \
+                patch("pipeline.GestureReader", return_value=reader), \
+                patch("pipeline.gpio.GpioOutput"), \
+                patch("pipeline.audio.start_recording", operations.start_recording), \
+                patch("pipeline.audio.stop_recording", operations.stop_recording):
+            directory = Path(folder)
+            self.controller._buttons(edges, jobs, stop, directory, operations)
+            self.assertFalse((directory / "utterance-4.pcm").exists())
+
+        expected_calls = [call.read_stats()]
+        for index in range(1, len(statuses) + 1):
+            expected_calls.extend([
+                call.start_recording(directory / f"utterance-{index}.pcm", self.controller.settings.alsa_device),
+                call.stop_recording(process, .20),
+                call.read_stats(),
+            ])
+        self.assertEqual(operations.mock_calls, expected_calls)
+        queued_stats = [jobs.get_nowait().stats for _ in range(jobs.qsize())]
+        self.assertEqual(queued_stats, [fresh, None, None, None, latest])
+
     def test_fast_release_preserves_pcm_written_during_recorder_stop(self):
         reader = Mock()
         reader.check_released.return_value = True
@@ -197,7 +243,7 @@ class PipelineTests(unittest.TestCase):
 
             with patch("pipeline.audio.start_recording", return_value=process), \
                     patch("pipeline.audio.stop_recording", side_effect=finish) as stop:
-                self.controller._queue_recording(path, reader, None, None, jobs, threading.Event())
+                self.controller._queue_recording(path, reader, None, None, jobs, threading.Event(), None)
             job = jobs.get_nowait()
             self.assertEqual(job.path, path)
             self.assertIsNotNone(job.released_at)
@@ -214,8 +260,8 @@ class PipelineTests(unittest.TestCase):
             with patch("pipeline.audio.start_recording", return_value=process), \
                     patch("pipeline.audio.stop_recording", return_value=0) as finish, \
                     patch("pipeline.time.monotonic", side_effect=[100.0, 104.94, 104.95]):
-                result = self.controller._record(path, reader, None, None, threading.Event())
-        self.assertEqual(result[0], 104.94)
+                result = self.controller._record(path, reader, None, None, threading.Event(), None)
+        self.assertEqual(result, (True, 104.94, None))
         self.assertAlmostEqual(finish.call_args.args[1], .05)
         reader.wait_release.assert_not_called()
 
@@ -240,7 +286,7 @@ class PipelineTests(unittest.TestCase):
                     patch("pipeline.time") as clock:
                 clock.time.side_effect = time.time
                 clock.monotonic.side_effect = [100.0, 105.0]
-                self.controller._queue_recording(path, reader, None, None, jobs, stop)
+                self.controller._queue_recording(path, reader, None, None, jobs, stop, None)
         finish.assert_called_once_with(process, 0)
         reader.wait_release.assert_called_once_with(stop)
 
@@ -282,8 +328,8 @@ class PipelineTests(unittest.TestCase):
                 with self.subTest(change=change):
                     path = self.write_pcm(folder, level=4000)
                     jobs, stop = Queue(), threading.Event()
-                    with patch.object(self.controller, "_record", return_value=(time.monotonic(), None)):
-                        self.controller._queue_recording(path, None, None, None, jobs, stop)
+                    with patch.object(self.controller, "_record", return_value=(True, time.monotonic(), None)):
+                        self.controller._queue_recording(path, None, None, None, jobs, stop, None)
                     job = jobs.get_nowait()
                     self.assertEqual(job.presentation_state["current_page"], self.presentation.page)
                     self.assertEqual(job.timer_revision, self.controller.timer.snapshot()["revision"])
@@ -338,12 +384,15 @@ class PipelineTests(unittest.TestCase):
             path.write_bytes(b"\0\0" * 4800 + struct.pack("<hh", 180, -180) * 1600 + b"\0\0" * 8000)
             self.controller._process_voice(self.voice_job(path, stats), threading.Event())
         self.recognizer.recognize.assert_called_once()
-        self.assertEqual(len(self.recognizer.recognize.call_args.args[0]), 7200)
+        recognized_samples = self.recognizer.recognize.call_args.args[0]
+        self.assertEqual(len(recognized_samples), 17600)
+        self.assertFalse(recognized_samples[:2400].any())
+        self.assertFalse(recognized_samples[-2400:].any())
         snapshot = self.controller.snapshot()
         self.assertEqual(snapshot["mic_stats"]["active_windows"], 0)
         self.assertEqual(snapshot["last_stt"]["vad_method"], "energy_fallback")
         self.assertEqual(snapshot["last_stt"]["speech_ms"], 200)
-        self.assertEqual(snapshot["last_stt"]["cropped_ms"], 450)
+        self.assertEqual(snapshot["last_stt"]["cropped_ms"], 800)
         self.assertEqual(snapshot["last_stt"]["total_ms"], 1000)
         self.assertIn("latency_ms", snapshot["last_stt"])
 

@@ -371,6 +371,8 @@ class VoiceCommandController:
     def _buttons(self, edges, jobs, stop_event, directory, meter):
         led = None
         try:
+            previous = meter.read_stats() if meter else None
+            last_capture_seq = previous.capture_seq if previous is not None else None
             pin = self.settings.recording_led_pin
             if pin > 0 and pin != self.settings.button_pin:
                 try:
@@ -388,7 +390,9 @@ class VoiceCommandController:
                 elif action == "PTT_START":
                     number += 1
                     path = directory / f"utterance-{number}.pcm"
-                    self._queue_recording(path, reader, led, meter, jobs, stop_event)
+                    last_capture_seq = self._queue_recording(
+                        path, reader, led, meter, jobs, stop_event, last_capture_seq,
+                    )
         except OSError as error:
             self.publish("warning", {"message": str(error)})
         finally:
@@ -396,15 +400,17 @@ class VoiceCommandController:
             if led is not None:
                 led.close()
 
-    def _queue_recording(self, path, reader, led, meter, jobs, stop_event):
+    def _queue_recording(self, path, reader, led, meter, jobs, stop_event, last_capture_seq):
         nav_seq, state, revision = self._command_state()
         self.publish("input", {"source": "voice", "status": "recording"})
         queued = False
         wait_for_release = False
         try:
-            result = self._record(path, reader, led, meter, stop_event)
-            if result is not None:
-                released_at, stats = result
+            recorded, released_at, stats = self._record(path, reader, led, meter, stop_event, last_capture_seq)
+            if stats is not None:
+                # Discarded recordings can still advance the driver sequence.
+                last_capture_seq = stats.capture_seq
+            if recorded:
                 wait_for_release = released_at is None
                 jobs.put_nowait(VoiceJob(path, nav_seq, state, revision, released_at, stats))
                 queued = True
@@ -418,9 +424,9 @@ class VoiceCommandController:
                 self.publish("input", {"source": "voice", "status": "discarded"})
             if wait_for_release:
                 reader.wait_release(stop_event)
+        return last_capture_seq
 
-    def _record(self, path, reader, led, meter, stop_event):
-        before = meter.read_stats() if meter else None
+    def _record(self, path, reader, led, meter, stop_event, last_capture_seq):
         try:
             process = audio.start_recording(path, self.settings.alsa_device)
         except OSError:
@@ -448,17 +454,17 @@ class VoiceCommandController:
             status = audio.stop_recording(process, tail)
 
         if stop_event.is_set():
-            return None
+            return False, released_at, None
+        stats = meter.read_stats() if meter else None
+        if stats is not None and stats.capture_seq == last_capture_seq:
+            stats = None
         ready = path.exists() and path.stat().st_size > 0
         if status or not ready:
             self.publish("warning", {"message": f"녹음 오류 {status}" if status else "마이크 입력 없음"})
             if released_at is None:
                 reader.wait_release(stop_event)
-            return None
-        stats = meter.read_stats() if meter else None
-        if stats is not None and before is not None and stats.capture_seq == before.capture_seq:
-            stats = None  # 이전 PTT의 통계는 이번 녹음에서 사용하지 않는다.
-        return released_at, stats
+            return False, released_at, stats
+        return True, released_at, stats
 
     def _recording_light(self, led, active):
         if led is not None:

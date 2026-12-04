@@ -335,24 +335,29 @@ class MicCalibrationTests(unittest.TestCase):
     def test_progress_callback_and_energy_threshold(self):
         meter = Mock(available=True, card="USB", device=0, set_energy_threshold=Mock(return_value=True))
         meter.mixer.return_value = ": values=0"
-        levels = mic_calibrate.SpeechLevels(-60, 1, -6, 0, -6)
+        too_loud = mic_calibrate.SpeechLevels(-60, 1, -6, 0, -6)
+        target = mic_calibrate.SpeechLevels(-60, 1, -12, 0, -12)
         logs = []
         with patch("modules.mic_calibrate.sys.platform", "linux"), \
                 patch("modules.mic_calibrate.AlsaStreamMeter", return_value=meter), \
-                patch("modules.mic_calibrate.gain_db", return_value=0.0), \
-                patch("modules.mic_calibrate.measure", return_value=levels):
+                patch("modules.mic_calibrate.gain_db", side_effect=[0.0, -6.0]), \
+                patch("modules.mic_calibrate.measure", side_effect=[too_loud, target]) as measure:
             result = mic_calibrate.run_calibration(progress=logs.append)
         self.assertTrue(result.ok)
+        self.assertEqual(result.peak_dbfs, -12)
         self.assertTrue(result.threshold_applied)
         self.assertGreater(result.energy_threshold, 0)
         self.assertAlmostEqual(result.noise_rms, .001)
+        self.assertTrue(any("-15~-9 dBFS" in line for line in logs))
         self.assertTrue(any("보정 완료" in line for line in logs))
+        self.assertEqual(measure.call_count, 2)
+        meter.mixer.assert_any_call("--", "sset", "Mic", "-6.00dB", "capture")
         meter.set_energy_threshold.assert_called_once()
 
     def test_failed_threshold_write_is_reported_as_gain_only(self):
         meter = Mock(available=True, card="USB", device=0, set_energy_threshold=Mock(return_value=False))
         meter.mixer.return_value = ": values=0"
-        levels = mic_calibrate.SpeechLevels(-60, 1, -6, 0, -6)
+        levels = mic_calibrate.SpeechLevels(-60, 1, -12, 0, -12)
         logs = []
         with patch("modules.mic_calibrate.sys.platform", "linux"), \
                 patch("modules.mic_calibrate.AlsaStreamMeter", return_value=meter), \
@@ -374,7 +379,7 @@ class MicCalibrationTests(unittest.TestCase):
         logs = []
         with patch("modules.mic_calibrate.sys.platform", "linux"), \
                 patch("modules.mic_calibrate.AlsaStreamMeter", return_value=meter), \
-                patch("modules.mic_calibrate.gain_db", side_effect=[0, 10]), \
+                patch("modules.mic_calibrate.gain_db", side_effect=[0, 4]), \
                 patch("modules.mic_calibrate.measure", side_effect=[low, quiet]):
             self.assertFalse(mic_calibrate.calibrate(progress=logs.append))
         meter.mixer.assert_any_call("cset", mic_calibrate.GAIN, "3")
@@ -391,7 +396,7 @@ class MicCalibrationTests(unittest.TestCase):
 
         def measure(*_args):
             cancel.set()
-            return mic_calibrate.SpeechLevels(-60, 1, -6, 0, -6)
+            return mic_calibrate.SpeechLevels(-60, 1, -12, 0, -12)
 
         with patch("modules.mic_calibrate.sys.platform", "linux"), \
                 patch("modules.mic_calibrate.AlsaStreamMeter", return_value=meter), \

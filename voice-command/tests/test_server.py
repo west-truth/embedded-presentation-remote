@@ -100,6 +100,8 @@ class ServerTests(unittest.TestCase):
         self.assertFalse(state["stt_model_ready"])
         self.assertEqual(state["calibration"]["status"], "idle")
         self.assertEqual(state["timer_led_pin"], 23)
+        self.assertEqual(state["stt_threads"], 4)
+        self.assertEqual(self.controller.recognizer.threads, 4)
         self.assertIn("platform", state)
         self.assertEqual(state["driver_status"], {"available": False, "gpio_output": False, "mic_stream_stats": False})
         tools = self.get_json("/api/tools")
@@ -227,7 +229,7 @@ class ServerTests(unittest.TestCase):
         with patch("pipeline.gpio.ButtonEvents", return_value=edges):
             self.assertTrue(self.post("/api/remote/start", {})["running"])
             self.post("/api/calibrate/start", {}, expected=409)
-            self.post("/api/config", {"stt_threads": 4}, expected=409)
+            self.post("/api/config", {"stt_threads": 3}, expected=409)
             body = self.post("/api/hardware/led-test", {"pin": 23}, expected=409)
             self.assertEqual(body["message"], "리모컨 중지 후 LED 점검을 실행하세요.")
             self.assertFalse(self.post("/api/remote/stop", {})["running"])

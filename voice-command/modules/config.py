@@ -14,7 +14,7 @@ class Settings:
     pdf_path: Path | None = None
     alsa_device: str = DEFAULT_ALSA_DEVICE
     model_dir: Path | None = None
-    stt_threads: int = 2
+    stt_threads: int = 4
     gpio_chip: str = "/dev/gpiochip0"
     button_pin: int = 17
     recording_led_pin: int = 18

@@ -16,8 +16,9 @@ MODEL_NAME = "silero_vad.onnx"
 SILERO_WINDOW = 512
 ENERGY_FRAME = SAMPLE_RATE // 50
 MIN_AC_RMS = 0.0025
-PRE_ROLL = SAMPLE_RATE * 100 // 1000
-POST_ROLL = SAMPLE_RATE * 150 // 1000
+PRE_ROLL = SAMPLE_RATE * 350 // 1000
+POST_ROLL = SAMPLE_RATE * 300 // 1000
+EDGE_PAD = SAMPLE_RATE * 150 // 1000
 LOG = logging.getLogger(__name__)
 
 
@@ -47,11 +48,34 @@ def _milliseconds(sample_count):
     return round(sample_count * 1000 / SAMPLE_RATE)
 
 
-def _speech_band_varies(frames):
+def _remove_dc_and_rumble(samples):
+    import numpy as np
+
+    samples = np.asarray(samples, dtype=np.float32)
+    window = 256  # 16 ms at 16 kHz
+    if len(samples) < window:
+        return samples - np.mean(samples)
+
+    # Reuse the edge-padded buffer for a precise float64 running sum.
+    sums = np.empty(len(samples) + window, dtype=np.float64)
+    sums[0] = 0
+    padded = sums[1:]
+    left_pad = window // 2
+    sample_end = left_pad + len(samples)
+    padded[:left_pad] = samples[0]
+    padded[left_pad:sample_end] = samples
+    padded[sample_end:] = samples[-1]
+    np.cumsum(padded, out=padded)
+    moving_mean = np.empty_like(samples)
+    np.subtract(sums[window:], sums[:-window], out=moving_mean)
+    moving_mean /= window
+    return np.subtract(samples, moving_mean, out=moving_mean)
+
+
+def _speech_band_varies(power):
     import numpy as np
 
     # FFT bins are 50 Hz apart for these 20 ms frames.
-    power = np.abs(np.fft.rfft(frames * np.hanning(ENERGY_FRAME), axis=1)) ** 2
     total = np.maximum(power.sum(axis=1), np.finfo(power.dtype).tiny)
     shares = np.column_stack((power[:, 6:20].sum(axis=1), power[:, 20:70].sum(axis=1))) / total[:, None]
     low, high = np.percentile(shares, (20, 90), axis=0)
@@ -64,13 +88,19 @@ def _energy_segments(samples, noise_rms=None):
     frames = samples[:len(samples) // ENERGY_FRAME * ENERGY_FRAME].reshape(-1, ENERGY_FRAME)
     frames_ac = frames - np.mean(frames, axis=1, keepdims=True)
     rms = np.sqrt(np.mean(frames_ac ** 2, axis=1))
+    audible = rms >= MIN_AC_RMS
+    if not np.any(audible):
+        return []
+    power = np.abs(np.fft.rfft(frames_ac[audible] * np.hanning(ENERGY_FRAME), axis=1)) ** 2
     if noise_rms is None:
         noise_rms, loud = np.percentile(rms, (20, 90))
         # A dense utterance can raise the floor. Relax it when levels or speech bands change.
         if loud >= MIN_AC_RMS and (loud >= 1.8 * max(noise_rms, .0003)
-                                   or _speech_band_varies(frames_ac[rms >= MIN_AC_RMS])):
+                                   or _speech_band_varies(power)):
             noise_rms = min(noise_rms, .25 * loud)
     active = rms >= max(MIN_AC_RMS, 2.5 * noise_rms)
+    # Reject residual rumble dominated by the 0 and 50 Hz bins.
+    active[audible] &= power[:, 2:].sum(axis=1) > power[:, :2].sum(axis=1)
     qualified = np.zeros_like(active)
     counts = np.convolve(active.astype(np.int8), np.ones(4, dtype=np.int8), mode="valid")
     for start in np.flatnonzero(counts >= 3):
@@ -104,9 +134,9 @@ class SpeechDetector:
         config = sherpa_onnx.VadModelConfig()
         config.silero_vad.model = str(model)
         config.silero_vad.window_size = SILERO_WINDOW
-        config.silero_vad.min_speech_duration = .12
+        config.silero_vad.min_speech_duration = .08
         config.silero_vad.min_silence_duration = .25
-        config.silero_vad.threshold = .45
+        config.silero_vad.threshold = .30
         config.sample_rate = SAMPLE_RATE
         config.num_threads = 1
         config.provider = "cpu"
@@ -156,7 +186,7 @@ class SpeechDetector:
             reason = "녹음이 너무 짧습니다." if len(samples) < SAMPLE_RATE * MIN_RECORDING_SECONDS else "녹음 전체가 포화되었습니다."
             return SpeechDetectionResult(None, method, 0, 0, total_ms, 0, 0, clipped, reason)
 
-        samples = samples - np.mean(samples)
+        samples = _remove_dc_and_rumble(samples)
         if vad is not None:
             segments = self._silero_segments(vad, samples)
         else:
@@ -167,7 +197,9 @@ class SpeechDetector:
 
         start = max(0, segments[0][0] - PRE_ROLL)
         end = min(len(samples), segments[-1][1] + POST_ROLL)
+        cropped = samples[start:end]
+        padded = np.pad(cropped, (EDGE_PAD, EDGE_PAD))
         speech = sum(last - first for first, last in segments)
-        return SpeechDetectionResult(samples[start:end], method, _milliseconds(speech),
+        return SpeechDetectionResult(padded, method, _milliseconds(speech),
                                      _milliseconds(end - start), total_ms, _milliseconds(start),
                                      _milliseconds(end), clipped)

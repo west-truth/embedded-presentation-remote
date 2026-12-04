@@ -15,7 +15,7 @@ AGC = "Auto Gain Control"
 RATE = 48000
 CAPTURE_SECONDS = 5
 FRAME_SAMPLES = RATE // 50  # 20ms
-TARGET_PEAK_DBFS = -6
+TARGET_PEAK_DBFS = -12
 PEAK_TOLERANCE_DB = 3
 UNSTABLE_NOISE_DBFS = -45
 
@@ -190,7 +190,8 @@ def _calibrate(alsa_device, progress, cancel):
             margin = (bounds[1] - bounds[0]) * max(1, step) / (2 * (high - low))
     lower = TARGET_PEAK_DBFS - PEAK_TOLERANCE_DB - margin
     upper = TARGET_PEAK_DBFS + PEAK_TOLERANCE_DB + margin
-    progress(f"시작 게인 {start_db:.2f} dB · 큰 말소리 목표 -9~-3 dBFS")
+    progress(f"시작 게인 {start_db:.2f} dB · 큰 말소리 목표 "
+             f"{TARGET_PEAK_DBFS - PEAK_TOLERANCE_DB}~{TARGET_PEAK_DBFS + PEAK_TOLERANCE_DB} dBFS")
 
     changed = accepted = False
     restore_agc = agc_states == {"on"}
