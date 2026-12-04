@@ -5,6 +5,7 @@ from copy import deepcopy
 from dataclasses import asdict, dataclass
 import http.client
 import logging
+import math
 from pathlib import Path
 from queue import Empty, Full, Queue
 import subprocess
@@ -28,6 +29,8 @@ LOG = logging.getLogger(__name__)
 BUTTON_TOOLS = {"NEXT": "next_slide", "PREVIOUS": "previous_slide"}
 STALE_MESSAGE = "명령 처리 생략 · 판단 중 발표 페이지가 바뀌었습니다."
 COMMAND_ERRORS = (OSError, ValueError, subprocess.SubprocessError, http.client.HTTPException)
+# AC 활성 창이 없는 입력은 S16 풀스케일의 1% 미만(약 -40 dBFS)에서 생략한다.
+KERNEL_SILENCE_MAX_PEAK = 327
 
 
 def check_drivers(alsa_device=DEFAULT_ALSA_DEVICE, *, meter=None):
@@ -49,6 +52,7 @@ class VoiceJob:
     timer_revision: int
     released_at: float | None
     stats: MicStreamStats | None = None
+    single_capture: bool = False
 
 
 class ButtonUnavailable(OSError):
@@ -407,12 +411,16 @@ class VoiceCommandController:
         wait_for_release = False
         try:
             recorded, released_at, stats = self._record(path, reader, led, meter, stop_event, last_capture_seq)
+            single_capture = False
             if stats is not None:
+                # XRUN 복구로 START가 반복되면 통계는 마지막 캡처 구간만 포함한다.
+                single_capture = last_capture_seq is not None and stats.capture_seq == last_capture_seq + 1
                 # Discarded recordings can still advance the driver sequence.
                 last_capture_seq = stats.capture_seq
             if recorded:
                 wait_for_release = released_at is None
-                jobs.put_nowait(VoiceJob(path, nav_seq, state, revision, released_at, stats))
+                jobs.put_nowait(VoiceJob(path, nav_seq, state, revision, released_at, stats,
+                                         single_capture=single_capture))
                 queued = True
         except Full:
             self.publish("warning", {"message": "처리 대기 중인 음성 명령이 많습니다."})
@@ -487,6 +495,14 @@ class VoiceCommandController:
             finally:
                 job.path.unlink(missing_ok=True)
 
+    def _voice_stale_message(self, job):
+        with self.keyboard_lock:
+            if self._presentation_changed(job.presentation_state, job.nav_seq):
+                return STALE_MESSAGE
+            if self.timer.snapshot()["revision"] != job.timer_revision:
+                return "명령 처리 생략 · 녹음 이후 타이머 상태가 바뀌었습니다."
+        return None
+
     def _process_voice(self, job, stop_event):
         self.publish("input", {"source": "voice", "status": "recorded"})
         stats = job.stats
@@ -497,20 +513,37 @@ class VoiceCommandController:
                                        "peak_percent": round(stats.peak_percent, 1)})
             if stats.clip_windows >= 3:
                 self.publish("warning", {"message": f"마이크 입력 포화 · {stats.clip_windows}/{stats.total_windows}창"})
-            if stats.supported and stats.pcm_frames == 0:
+            if job.single_capture and stats.supported and stats.pcm_frames == 0:
                 self.publish("stt", {"text": "", "skipped": "커널에서 PCM 프레임을 받지 못했습니다."})
                 return
+
+        message = self._voice_stale_message(job)
+        if message is not None:
+            return self._report_tool("none", "voice", ToolOutcome(False, message), job.released_at)
+
+        if (job.single_capture and stats is not None and stats.supported
+                and stats.pcm_frames >= math.ceil(stats.stream_rate * audio.MIN_RECORDING_SECONDS)
+                and stats.total_windows > 0 and stats.active_windows == 0
+                and stats.stream_peak <= KERNEL_SILENCE_MAX_PEAK):
+            try:
+                pcm_size = job.path.stat().st_size
+            except OSError:
+                pcm_size = 0
+            if pcm_size >= math.ceil(audio.SAMPLE_RATE * audio.MIN_RECORDING_SECONDS) * 2:
+                self.publish("stt", {
+                    "text": "",
+                    "skipped": "입력이 너무 작아 음성 인식을 생략했습니다 (커널 AC 활성 0창) · "
+                               "마이크에 가까이 대고 다시 말해 주세요.",
+                })
+                return
+
         samples = audio.read_samples(job.path)
+        message = self._voice_stale_message(job)
+        if message is not None:
+            return self._report_tool("none", "voice", ToolOutcome(False, message), job.released_at)
         if samples is None:
             self.publish("stt", {"text": "", "skipped": "녹음이 너무 짧거나 전체가 포화되었습니다."})
             return
-
-        with self.keyboard_lock:
-            page_changed = self._presentation_changed(job.presentation_state, job.nav_seq)
-            timer_changed = self.timer.snapshot()["revision"] != job.timer_revision
-        if page_changed or timer_changed:
-            message = STALE_MESSAGE if page_changed else "명령 처리 생략 · 녹음 이후 타이머 상태가 바뀌었습니다."
-            return self._report_tool("none", "voice", ToolOutcome(False, message), job.released_at)
 
         detection = self.speech_detector.detect(samples)
         vad_summary = {"vad_method": detection.method, "speech_ms": detection.speech_ms,

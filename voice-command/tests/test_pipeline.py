@@ -1,5 +1,6 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from queue import Queue
 import struct
@@ -13,10 +14,16 @@ from unittest.mock import Mock, call, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from decision import DecisionResult, GeminiDecisionEngine
+from modules import audio
 from modules.alsa_meter import MicStreamStats
 from modules.gpio import FALLING, GPIOEvent, RISING
 from modules.presentation import SlideIndex
 from pipeline import STALE_MESSAGE, VoiceCommandController, VoiceJob, check_drivers
+
+if __package__:
+    from .test_modules import kernel_window_stats
+else:
+    from test_modules import kernel_window_stats
 
 
 class FakePresentation:
@@ -226,8 +233,34 @@ class PipelineTests(unittest.TestCase):
                 call.read_stats(),
             ])
         self.assertEqual(operations.mock_calls, expected_calls)
-        queued_stats = [jobs.get_nowait().stats for _ in range(jobs.qsize())]
-        self.assertEqual(queued_stats, [fresh, None, None, None, latest])
+        queued = [jobs.get_nowait() for _ in range(jobs.qsize())]
+        self.assertEqual([job.stats for job in queued], [fresh, None, None, None, latest])
+        self.assertEqual([job.single_capture for job in queued], [True, False, False, False, True])
+
+    def test_unconfirmed_capture_sequence_keeps_speech_in_recorded_pcm(self):
+        stats = MicStreamStats(10, 8000, 25, 0, 0, 0, 0, 16000, 0)
+        cases = {
+            "overrun": (8, stats),
+            "overrun with no frames after restart": (8, replace(stats, pcm_frames=0, total_windows=0)),
+            "unknown previous sequence": (None, stats),
+        }
+        self.recognizer.recognize.return_value = ""
+        with TemporaryDirectory() as folder:
+            path = self.write_pcm(folder, 4000)
+            for name, (last_capture_seq, capture_stats) in cases.items():
+                with self.subTest(case=name):
+                    jobs, stop = Queue(), threading.Event()
+                    self.recognizer.recognize.reset_mock()
+                    with patch.object(self.controller, "_record", return_value=(True, time.monotonic(), capture_stats)):
+                        capture_seq = self.controller._queue_recording(path, None, None, None, jobs, stop, last_capture_seq)
+                    job = jobs.get_nowait()
+                    self.assertEqual(capture_seq, capture_stats.capture_seq)
+                    self.assertIs(job.single_capture, False)
+
+                    self.controller._process_voice(job, stop)
+
+                    self.recognizer.recognize.assert_called_once()
+                    self.assertNotIn("skipped", self.controller.snapshot()["last_stt"])
 
     def test_fast_release_preserves_pcm_written_during_recorder_stop(self):
         reader = Mock()
@@ -323,25 +356,53 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.keyboard.send_command.call_args_list, [call("NEXT"), call("PREVIOUS")])
 
     def test_recorded_voice_job_rejects_page_or_timer_change_in_queue(self):
-        with TemporaryDirectory() as folder:
-            for change in ("page", "timer"):
+        stats = MicStreamStats(8, 8000, 25, 0, 0, 0, 0, 16000, 0)
+        cases = {"page": STALE_MESSAGE, "timer": "명령 처리 생략 · 녹음 이후 타이머 상태가 바뀌었습니다."}
+        with TemporaryDirectory() as folder, patch("pipeline.audio.read_samples") as read_samples:
+            for change, message in cases.items():
                 with self.subTest(change=change):
-                    path = self.write_pcm(folder, level=4000)
+                    path = self.write_pcm(folder, level=0)
                     jobs, stop = Queue(), threading.Event()
-                    with patch.object(self.controller, "_record", return_value=(True, time.monotonic(), None)):
-                        self.controller._queue_recording(path, None, None, None, jobs, stop, None)
+                    with patch.object(self.controller, "_record", return_value=(True, time.monotonic(), stats)):
+                        self.controller._queue_recording(path, None, None, None, jobs, stop, stats.capture_seq - 1)
                     job = jobs.get_nowait()
+                    self.assertIs(job.single_capture, True)
                     self.assertEqual(job.presentation_state["current_page"], self.presentation.page)
                     self.assertEqual(job.timer_revision, self.controller.timer.snapshot()["revision"])
                     if change == "page":
                         self.presentation.page += 1  # MuPDF에서 직접 넘겼으므로 nav_seq는 그대로다.
                     else:
                         self.controller.run_manual_tool("set_timer", 90)
+                    self.events.clear()
                     result = self.controller._process_voice(job, stop)
                     self.assertFalse(result.ok)
-                    self.assertIn("바뀌었습니다", result.message)
+                    self.assertEqual(result.message, message)
+                    self.assertEqual([event["type"] for event in self.events], ["input", "mic_stats", "tool"])
+                    self.assertIsNone(self.controller.snapshot()["last_stt"])
+        read_samples.assert_not_called()
         self.engine.decide.assert_not_called()
         self.keyboard.send_command.assert_not_called()
+
+    def test_page_change_during_pcm_read_cancels_voice_timer_command(self):
+        self.recognizer.recognize.return_value = "타이머 90초로 설정"
+        self.engine.decide.return_value = DecisionResult(10, "set_timer", 90)
+        read_pcm = audio.read_samples
+
+        def read_and_change_page(path):
+            samples = read_pcm(path)
+            self.presentation.page += 1
+            return samples
+
+        with TemporaryDirectory() as folder, patch("pipeline.audio.read_samples", side_effect=read_and_change_page):
+            job = self.voice_job(self.write_pcm(folder, 4000))
+            result = self.controller._process_voice(job, threading.Event())
+
+        self.assertEqual(self.controller.timer.snapshot()["revision"], job.timer_revision)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.message, STALE_MESSAGE)
+        self.assertEqual([event["type"] for event in self.events], ["input", "mic_stats", "tool"])
+        self.recognizer.recognize.assert_not_called()
+        self.engine.decide.assert_not_called()
 
     def test_button_runs_while_system2_waits_and_search_does_not_move_page(self):
         started, finish = threading.Event(), threading.Event()
@@ -377,12 +438,21 @@ class PipelineTests(unittest.TestCase):
         self.keyboard.send_command.assert_not_called()
 
     def test_kernel_zero_active_windows_still_sends_cropped_pcm_to_stt(self):
-        stats = MicStreamStats(8, 16000, 50, 0, 0, 95, 0, 16000)
+        # Five pairs of ±500 samples per 20 ms window give an AC RMS of about 88.
+        quiet = (struct.pack("<2h", 500, -500) + b"\0\0" * 62) * 50
+        pcm = b"\0\0" * 4800 + quiet + b"\0\0" * 8000
+        frames = list(struct.iter_unpack("<h", pcm))
+        window_frames = audio.SAMPLE_RATE // 50
+        windows = [frames[start:start + window_frames] for start in range(0, len(frames), window_frames)]
+        active, longest = kernel_window_stats(windows, threshold=10737)
+        peak = max(abs(sample) for (sample,) in frames)
+        stats = MicStreamStats(8, len(frames), len(windows), active, 0, peak, 0, audio.SAMPLE_RATE, longest)
+        self.assertEqual(stats.active_windows, 0)
         self.recognizer.recognize.return_value = ""
         with TemporaryDirectory() as folder:
             path = Path(folder) / "quiet-voice.pcm"
-            path.write_bytes(b"\0\0" * 4800 + struct.pack("<hh", 180, -180) * 1600 + b"\0\0" * 8000)
-            self.controller._process_voice(self.voice_job(path, stats), threading.Event())
+            path.write_bytes(pcm)
+            self.controller._process_voice(self.voice_job(path, stats, single_capture=True), threading.Event())
         self.recognizer.recognize.assert_called_once()
         recognized_samples = self.recognizer.recognize.call_args.args[0]
         self.assertEqual(len(recognized_samples), 17600)
@@ -390,17 +460,104 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse(recognized_samples[-2400:].any())
         snapshot = self.controller.snapshot()
         self.assertEqual(snapshot["mic_stats"]["active_windows"], 0)
+        self.assertEqual(snapshot["mic_stats"]["stream_peak"], 500)
         self.assertEqual(snapshot["last_stt"]["vad_method"], "energy_fallback")
         self.assertEqual(snapshot["last_stt"]["speech_ms"], 200)
         self.assertEqual(snapshot["last_stt"]["cropped_ms"], 800)
         self.assertEqual(snapshot["last_stt"]["total_ms"], 1000)
         self.assertIn("latency_ms", snapshot["last_stt"])
 
+    def test_kernel_silence_skips_pcm_read_vad_and_stt(self):
+        min_duration = MicStreamStats(105, 6000, 6, 0, 0, 0, 0, 48000, 0)
+        pi_silence = replace(min_duration, pcm_frames=28790, total_windows=29, stream_peak=147)
+        cases = (min_duration, pi_silence, replace(min_duration, stream_peak=327),
+                 replace(min_duration, stream_rate=44100, pcm_frames=5513))
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "silent.pcm"
+            path.write_bytes(b"\0" * 4000)
+            for stats in cases:
+                with self.subTest(stream_peak=stats.stream_peak, stream_rate=stats.stream_rate), \
+                        patch("pipeline.audio.read_samples") as read_samples, \
+                        patch.object(self.controller.speech_detector, "detect") as detect:
+                    job = self.voice_job(path, stats, single_capture=True)
+                    self.controller._process_voice(job, threading.Event())
+
+                    read_samples.assert_not_called()
+                    detect.assert_not_called()
+                    self.recognizer.recognize.assert_not_called()
+                    stt = self.controller.snapshot()["last_stt"]
+                    self.assertEqual(stt["text"], "")
+                    self.assertEqual(stt["skipped"], "입력이 너무 작아 음성 인식을 생략했습니다 (커널 AC 활성 0창) · "
+                                                     "마이크에 가까이 대고 다시 말해 주세요.")
+                    self.assertEqual(self.events[-1]["type"], "stt")
+                    self.assertEqual(self.events[-1]["data"], stt)
+
+    def test_kernel_silence_boundaries_still_send_pcm_to_vad_and_stt(self):
+        stats = MicStreamStats(105, 28790, 29, 0, 0, 327, 0, 48000, 0)
+        cases = {
+            "no complete windows": replace(stats, total_windows=0),
+            "unsupported stats": replace(stats, stream_rate=0),
+            "active window": replace(stats, active_windows=1),
+            "peak just above the cutoff": replace(stats, stream_peak=328),
+            "one frame below minimum at 44.1 kHz": replace(stats, pcm_frames=5512, total_windows=6, stream_rate=44100),
+            "missing stats": None,
+        }
+        self.recognizer.recognize.return_value = ""
+        with TemporaryDirectory() as folder:
+            path = self.write_pcm(folder, 328)
+            for name, capture_stats in cases.items():
+                with self.subTest(case=name):
+                    self.recognizer.recognize.reset_mock()
+                    job = self.voice_job(path, capture_stats, single_capture=True)
+                    self.controller._process_voice(job, threading.Event())
+
+                    self.recognizer.recognize.assert_called_once()
+                    stt = self.controller.snapshot()["last_stt"]
+                    self.assertEqual(stt["vad_method"], "energy_fallback")
+                    self.assertNotIn("skipped", stt)
+
+    def test_pcm_validation_still_skips_short_or_fully_clipped_recordings(self):
+        min_samples = int(audio.SAMPLE_RATE * audio.MIN_RECORDING_SECONDS)
+        min_frames = int(48000 * audio.MIN_RECORDING_SECONDS)
+        stats = MicStreamStats(105, min_frames - 1, 6, 0, 0, 0, 0, 48000, 0)
+        clipped = replace(stats, pcm_frames=min_frames, clip_windows=6, stream_peak=32768,
+                          stream_clipped=min_frames)
+        cases = {
+            "short": (stats, b"\0\0" * (min_samples - 1)),
+            "short PCM with enough kernel frames": (replace(stats, pcm_frames=min_frames), b"\0" * 3840),
+            "fully clipped": (clipped, struct.pack("<h", -32768) * min_samples),
+        }
+        with TemporaryDirectory() as folder, patch.object(self.controller.speech_detector, "detect") as detect:
+            path = Path(folder) / "capture.pcm"
+            for name, (capture_stats, pcm) in cases.items():
+                with self.subTest(case=name), patch("pipeline.audio.read_samples", wraps=audio.read_samples) as read:
+                    path.write_bytes(pcm)
+                    job = self.voice_job(path, capture_stats, single_capture=True)
+                    self.controller._process_voice(job, threading.Event())
+
+                    read.assert_called_once_with(path)
+                    self.assertEqual(self.events[-1]["type"], "stt")
+                    stt = self.controller.snapshot()["last_stt"]
+                    self.assertEqual(stt["skipped"], "녹음이 너무 짧거나 전체가 포화되었습니다.")
+        detect.assert_not_called()
+        self.recognizer.recognize.assert_not_called()
+
+    def test_kernel_silence_stat_failure_falls_back_to_pcm_read(self):
+        stats = MicStreamStats(105, 6000, 6, 0, 0, 0, 0, 48000, 0)
+        with TemporaryDirectory() as folder, patch("pipeline.audio.read_samples", wraps=audio.read_samples) as read:
+            path = Path(folder) / "missing.pcm"
+            job = self.voice_job(path, stats, single_capture=True)
+            with self.assertRaises(FileNotFoundError):
+                self.controller._process_voice(job, threading.Event())
+
+        read.assert_called_once_with(path)
+
     def test_supported_kernel_with_zero_pcm_frames_blocks_vad(self):
         stats = MicStreamStats(8, 0, 0, 0, 0, 0, 0, 16000)
-        with TemporaryDirectory() as folder, patch.object(self.controller.speech_detector, "detect") as detect:
-            self.controller._process_voice(self.voice_job(self.write_pcm(folder, 4000), stats), threading.Event())
-        detect.assert_not_called()
+        with patch("pipeline.audio.read_samples") as read_samples:
+            job = self.voice_job(Path("no-frames.pcm"), stats, single_capture=True)
+            self.controller._process_voice(job, threading.Event())
+        read_samples.assert_not_called()
         self.recognizer.recognize.assert_not_called()
         snapshot = self.controller.snapshot()
         self.assertEqual(snapshot["mic_stats"]["pcm_frames"], 0)
@@ -468,9 +625,9 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(controller.snapshot()["timer"]["state"], "RUNNING")
         self.assertFalse(controller.run_manual_tool("next_slide").ok)
 
-    def voice_job(self, path, stats=None):
+    def voice_job(self, path, stats=None, *, single_capture=False):
         nav_seq, state, revision = self.controller._command_state()
-        return VoiceJob(path, nav_seq, state, revision, time.monotonic(), stats)
+        return VoiceJob(path, nav_seq, state, revision, time.monotonic(), stats, single_capture=single_capture)
 
     def write_pcm(self, folder, level):
         path = Path(folder) / "utterance.pcm"
