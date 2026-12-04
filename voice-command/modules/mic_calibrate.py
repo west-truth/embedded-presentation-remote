@@ -1,0 +1,186 @@
+"""마이크 발화 레벨을 측정하고 ALSA 게인과 커널 에너지 기준을 보정한다."""
+from dataclasses import dataclass
+import math
+import re
+import select
+import subprocess
+import sys
+
+from .alsa_meter import AlsaStreamMeter, CHECK_STATS, mixer_values
+from .config import DEFAULT_ALSA_DEVICE
+
+GAIN = "name=Mic Capture Volume"
+RATE = 48000
+CAPTURE_SECONDS = 5
+FRAME_SAMPLES = RATE // 50  # 20ms
+TARGET_PEAK_DBFS = -6
+PEAK_TOLERANCE_DB = 3
+
+
+@dataclass(frozen=True)
+class SpeechLevels:
+    noise_dbfs: float
+    speech_seconds: float
+    peak_dbfs: float | None = None
+    clip_percent: float = 0.0
+    max_dbfs: float | None = None
+
+
+def minimum_speech_level(noise):
+    return max(noise * 10 ** (9 / 20), 10 ** (-50 / 20))
+
+
+def analyze_pcm(pcm):
+    import numpy as np
+
+    if len(pcm) <= RATE * 2 or len(pcm) % (FRAME_SAMPLES * 2):
+        raise ValueError("배경 소음 1초와 이후 20ms 단위의 PCM이 필요합니다.")
+    frames = np.frombuffer(pcm, dtype="<i2").reshape(-1, FRAME_SAMPLES)
+    samples = frames.astype(np.float32) / 32768
+    rms = np.sqrt(np.mean(samples ** 2, axis=1))
+    quiet_frames = RATE // FRAME_SAMPLES
+    noise = max(float(np.median(rms[:quiet_frames])), 1 / 32768)
+    noise_dbfs = 20 * math.log10(noise)
+    active = rms[quiet_frames:] >= minimum_speech_level(noise)
+    speech_seconds = float(np.count_nonzero(active) * FRAME_SAMPLES / RATE)
+    if speech_seconds < 0.4:
+        return SpeechLevels(noise_dbfs, speech_seconds)
+
+    speech = frames[quiet_frames:][active]
+    peaks = np.max(np.abs(samples[quiet_frames:][active]), axis=1)
+    clipped = np.count_nonzero((speech == -32768) | (speech == 32767))
+    return SpeechLevels(noise_dbfs, speech_seconds,
+                        20 * math.log10(float(np.percentile(peaks, 95))),
+                        100 * clipped / speech.size, 20 * math.log10(float(np.max(peaks))))
+
+
+def capture_pcm(device, progress):
+    progress("배경 소음을 측정합니다. 안내가 나올 때까지 기다려 주세요.")
+    command = ["arecord", "-q", "--fatal-errors", "-D", device, "-f", "S16_LE", "-c", "1",
+               "-r", str(RATE), "-t", "raw", "-d", str(CAPTURE_SECONDS), "-"]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0) as capture:
+        quiet = bytearray()
+        try:
+            while len(quiet) < RATE * 2:
+                if not select.select([capture.stdout], [], [], 3)[0]:
+                    raise ValueError("마이크 입력을 받지 못했습니다.")
+                chunk = capture.stdout.read(RATE * 2 - len(quiet))
+                if not chunk:
+                    break
+                quiet.extend(chunk)
+            if len(quiet) == RATE * 2:
+                progress("지금 평소 발표 거리와 목소리로 한 문장을 말해 주세요.")
+            rest, errors = capture.communicate(timeout=CAPTURE_SECONDS + 3)
+        finally:
+            if capture.poll() is None:
+                capture.kill()
+                capture.communicate()
+        if capture.returncode:
+            raise ValueError(errors.decode(errors="replace").strip() or "녹음에 실패했습니다.")
+    pcm = bytes(quiet) + rest
+    if len(pcm) != 2 * RATE * CAPTURE_SECONDS:
+        raise ValueError("마이크에서 5초 분량을 받지 못했습니다.")
+    return pcm
+
+
+def measure(meter, device, progress):
+    pcm = capture_pcm(device, progress)
+    peak, clipped, total = mixer_values(meter.control("cget", CHECK_STATS))
+    if total != CAPTURE_SECONDS * RATE:
+        raise ValueError(f"드라이버가 5초 분량을 받지 못했습니다 ({total} 샘플).")
+    progress(f"드라이버 측정 · 최대 입력 {100 * peak / 32768:.1f}% · 전체 잘림 {clipped}/{total}")
+    levels = analyze_pcm(pcm)
+    progress(f"발화 {levels.speech_seconds:.1f}초 · 배경 소음 {levels.noise_dbfs:.1f} dBFS")
+    if levels.peak_dbfs is not None:
+        progress(f"큰 말소리 {levels.peak_dbfs:.1f} dBFS · 말소리 잘림 {levels.clip_percent:.2f}%")
+    return levels
+
+
+def gain_db(meter):
+    match = re.search(r"\[(-?\d+(?:\.\d+)?)dB\]", meter.mixer("sget", "Mic"))
+    if not match:
+        raise ValueError("마이크 게인의 dB 값을 읽지 못했습니다.")
+    return float(match[1])
+
+
+def calibrate(alsa_device=DEFAULT_ALSA_DEVICE, progress=print):
+    """진행 메시지를 콜백으로 보내고 목표 도달 여부를 반환한다."""
+    try:
+        return _calibrate(alsa_device, progress)
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        progress(f"마이크 보정 중단 · {error}")
+        return False
+
+
+def _calibrate(alsa_device, progress):
+    if sys.platform != "linux":
+        raise OSError("마이크 보정에는 Linux ALSA가 필요합니다.")
+    meter = AlsaStreamMeter(alsa_device)
+    if not meter.supports(CHECK_STATS):
+        raise OSError("커널 Mic Check Stats 컨트롤을 찾지 못했습니다.")
+    device = alsa_device if meter.card == "default" else f"hw:{meter.card},{meter.device}"
+    try:
+        meter.mixer("sset", "Auto Gain Control", "off")
+        progress("자동 증폭을 껐습니다.")
+    except subprocess.CalledProcessError:
+        pass
+
+    info = meter.mixer("cget", GAIN)
+    start_setting = mixer_values(info)[0]
+    start_db = current_db = gain_db(meter)
+    db_range = re.search(r"min=(-?\d+(?:\.\d+)?)dB,max=(-?\d+(?:\.\d+)?)dB", info)
+    settings = re.search(r"min=(-?\d+),max=(-?\d+),step=(\d+)", info)
+    bounds = tuple(map(float, db_range.groups())) if db_range else None
+    margin = 0.0
+    if bounds and settings:
+        low, high, step = map(int, settings.groups())
+        if high > low:
+            margin = (bounds[1] - bounds[0]) * max(1, step) / (2 * (high - low))
+    lower = TARGET_PEAK_DBFS - PEAK_TOLERANCE_DB - margin
+    upper = TARGET_PEAK_DBFS + PEAK_TOLERANCE_DB + margin
+    progress(f"시작 게인 {start_db:.2f} dB · 큰 말소리 목표 -9~-3 dBFS")
+
+    changed = accepted = False
+    try:
+        for attempt in range(3):
+            levels = measure(meter, device, progress)
+            if levels.peak_dbfs is None:
+                progress("말소리를 충분히 감지하지 못했습니다.")
+                return False
+            clipped = levels.clip_percent >= .1
+            if not clipped and lower <= levels.peak_dbfs <= upper:
+                threshold = round((minimum_speech_level(10 ** (levels.noise_dbfs / 20)) * 32768) ** 2)
+                if meter.set_energy_threshold(min(1 << 30, max(1, threshold))):
+                    progress(f"커널 발화 에너지 기준 적용 · {threshold}")
+                accepted = True
+                progress(f"보정 완료 · 게인 {current_db:.2f} dB")
+                return True
+            if attempt == 2:
+                break
+
+            correction = TARGET_PEAK_DBFS if clipped else TARGET_PEAK_DBFS - levels.peak_dbfs
+            if correction > 0:
+                headroom = TARGET_PEAK_DBFS + PEAK_TOLERANCE_DB - margin - levels.max_dbfs
+                correction = min(correction, max(0.0, headroom))
+                if correction <= margin:
+                    break
+            target = current_db + correction
+            if bounds:
+                target = max(bounds[0], min(bounds[1], target))
+            if target == current_db:
+                break
+            changed = True
+            meter.mixer("--", "sset", "Mic", f"{target:.2f}dB", "capture")
+            applied_db = gain_db(meter)
+            if applied_db == current_db:
+                break
+            progress(f"시험 게인 {current_db:.2f} → {applied_db:.2f} dB · 다시 측정합니다.")
+            current_db = applied_db
+        progress("큰 말소리가 목표 범위에 들지 않았습니다.")
+        return False
+    finally:
+        if changed and not accepted:
+            meter.mixer("cset", GAIN, str(start_setting))
+            if mixer_values(meter.mixer("cget", GAIN))[0] != start_setting:
+                raise ValueError("시작 마이크 게인을 복원하지 못했습니다.")
+            progress(f"시작 게인 {start_db:.2f} dB로 복원했습니다.")

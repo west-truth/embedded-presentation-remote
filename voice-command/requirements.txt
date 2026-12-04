@@ -1,0 +1,4 @@
+sherpa-onnx==2.0.3
+numpy>=1.26
+evdev>=1.9,<2; sys_platform == "linux"
+gpiod>=2,<3; sys_platform == "linux"

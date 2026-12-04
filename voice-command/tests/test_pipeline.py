@@ -1,0 +1,273 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from queue import Queue
+import struct
+import sys
+from tempfile import TemporaryDirectory
+import threading
+import time
+import unittest
+from unittest.mock import Mock, call, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from decision import DecisionResult, GeminiDecisionEngine
+from modules.alsa_meter import MicStreamStats
+from modules.gpio import FALLING, GPIOEvent, RISING
+from modules.presentation import SlideIndex
+from pipeline import STALE_MESSAGE, VoiceCommandController, VoiceJob, check_drivers
+
+
+class FakePresentation:
+    window = "17"
+
+    def __init__(self):
+        self.page = 2
+        self.page_count = 5
+        self.index = SlideIndex({1: "개요", 2: "GPIO", 3: "USB Audio", 4: "타이머", 5: "질문"})
+
+    def snapshot(self):
+        return {"pdf": "slides.pdf", "window_id": self.window, "page_count": self.page_count,
+                "current_page": self.page, "recent_pages": [self.page]}
+
+    def visible_page(self):
+        return self.page
+
+    def wait_for_page_update(self, before, command):
+        pass
+
+    def send(self, command):
+        if command == "NEXT":
+            self.page = min(self.page_count, self.page + 1)
+        elif command == "PREVIOUS":
+            self.page = max(1, self.page - 1)
+        elif type(command) is int:
+            self.page = command
+        return True
+
+
+class PipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.presentation = FakePresentation()
+        self.keyboard = Mock()
+        self.keyboard.send_command.side_effect = self.presentation.send
+        self.recognizer = Mock()
+        self.engine = Mock()
+        self.selector = Mock()
+        self.controller = VoiceCommandController(
+            presentation=self.presentation, keyboard=self.keyboard, decision_engine=self.engine,
+            recognizer=self.recognizer, slide_selector=self.selector,
+        )
+        self.addCleanup(self.controller.stop)
+        self.events = []
+        self.controller.subscribe(self.events.append)
+
+    def test_text_system1_to_tool_and_snapshot(self):
+        post = Mock(return_value={"answers": {"action": {"choice": "go_to_page"}, "page": {"choice": "p0"}}})
+        self.controller.decision = GeminiDecisionEngine(self.controller.registry, post=post)
+
+        self.assertTrue(self.controller.run_text_command("오 쪽으로").ok)
+        snapshot = self.controller.snapshot()
+        self.assertEqual(snapshot["current_page"], 5)
+        self.assertEqual(snapshot["last_decision"]["tool_id"], 5)
+        self.assertEqual(snapshot["last_tool"]["value"], 5)
+        self.assertIsNone(snapshot["last_stt"])
+        self.assertEqual([ev["type"] for ev in self.events], ["input", "decision", "tool"])
+        json.dumps(snapshot)
+
+    def test_button_thread_dispatches_click_and_double_click(self):
+        edges = Queue()
+        edges.close = Mock()
+        now = time.monotonic_ns() - 2_000_000_000
+        sequence = [(RISING, 0), (FALLING, 50), (RISING, 400), (FALLING, 450),
+                    (RISING, 500), (FALLING, 550)]
+        for seq, (edge, ms) in enumerate(sequence, 1):
+            edges.put(GPIOEvent(17, edge, now + ms * 1_000_000, seq))
+        both_done = threading.Event()
+
+        def tool_event(event):
+            if event["type"] == "tool" and event["data"]["tool_name"] == "previous_slide":
+                both_done.set()
+
+        self.controller.subscribe(tool_event)
+        with patch("pipeline.gpio.ButtonEvents", return_value=edges), \
+                patch("pipeline.gpio.GpioOutput", side_effect=OSError("GPIO unavailable")):
+            self.assertTrue(self.controller.start())
+            self.assertFalse(self.controller.start())
+            self.assertTrue(both_done.wait(2))
+            threads = self.controller._threads.copy()
+            self.assertTrue(self.controller.stop())
+        self.assertEqual(self.keyboard.send_command.call_args_list, [call("NEXT"), call("PREVIOUS")])
+        self.assertEqual(self.controller.nav_seq, 2)
+        self.engine.decide.assert_not_called()
+        self.recognizer.recognize.assert_not_called()
+        self.assertTrue(all(not thread.is_alive() for thread in threads))
+        edges.close.assert_called_once()
+
+    def test_voice_worker_recognizes_pcm_and_executes_tool(self):
+        self.recognizer.recognize.return_value = "첫 장 보여 줘"
+        self.engine.decide.return_value = DecisionResult(3, "first_slide")
+        with TemporaryDirectory() as folder:
+            path = self.write_pcm(folder, level=4000)
+            with ThreadPoolExecutor() as pool:
+                stop = threading.Event()
+                jobs = Queue()
+                jobs.put(VoiceJob(path, 0, time.monotonic()))
+                done = threading.Event()
+                self.controller.subscribe(lambda e: done.set() if e["type"] == "tool" else None)
+                worker = pool.submit(self.controller.voice_worker, jobs, stop)
+                try:
+                    self.assertTrue(done.wait(2))
+                finally:
+                    stop.set()
+                    worker.result(timeout=2)
+            self.assertFalse(path.exists())
+        snapshot = self.controller.snapshot()
+        self.assertEqual(snapshot["last_stt"]["text"], "첫 장 보여 줘")
+        self.assertEqual(snapshot["last_tool"]["source"], "voice")
+        self.assertGreaterEqual(snapshot["last_tool"]["after_release_ms"], 0)
+        self.keyboard.send_command.assert_called_once_with(1)
+
+    def test_ptt_records_until_release_and_reads_fresh_mic_stats(self):
+        edges = Queue()
+        edges.close = Mock()
+        edges.put(GPIOEvent(17, RISING, time.monotonic_ns() - 300_000_000, 1))
+        led = Mock()
+        ready, done = threading.Event(), threading.Event()
+        led.write.side_effect = lambda active: ready.set() if active else None
+        process = Mock()
+        process.poll.return_value = None
+
+        def record(path, device):
+            path.write_bytes(struct.pack("<h", 4000) * 8000)
+            return process
+
+        previous = MicStreamStats(3, 0, 0, 0, 0, 0, 0, 0)
+        current = MicStreamStats(4, 8000, 25, 21, 0, 10000, 0, 16000)
+        meter = Mock(available=True)
+        meter.read_stats.side_effect = [previous, current]
+        self.recognizer.recognize.return_value = "첫 장"
+        self.engine.decide.return_value = DecisionResult(3, "first_slide")
+        self.controller.subscribe(lambda e: done.set() if e["type"] == "tool" else None)
+        with patch("pipeline.gpio.ButtonEvents", return_value=edges), \
+                patch("pipeline.gpio.GpioOutput", return_value=led), \
+                patch("pipeline.AlsaStreamMeter", return_value=meter), \
+                patch("pipeline.audio.start_recording", side_effect=record), \
+                patch("pipeline.audio.stop_recording", return_value=0) as end:
+            try:
+                self.assertTrue(self.controller.start())
+                self.assertTrue(ready.wait(2))
+                edges.put(GPIOEvent(17, FALLING, time.monotonic_ns(), 2))
+                self.assertTrue(done.wait(2))
+            finally:
+                self.controller.stop()
+        end.assert_called_once_with(process, .20)
+        self.assertEqual(led.write.call_args_list, [call(True), call(False)])
+        self.assertEqual(self.controller.snapshot()["mic_stats"]["capture_seq"], 4)
+        self.keyboard.send_command.assert_called_once_with(1)
+
+    def test_system1_voice_result_is_stale_even_if_buttons_return_to_same_page(self):
+        started, finish = threading.Event(), threading.Event()
+
+        def decide(text, state):
+            started.set()
+            finish.wait(2)
+            return DecisionResult(5, "go_to_page", 5)
+
+        self.engine.decide.side_effect = decide
+        self.recognizer.recognize.return_value = "5쪽 보여 줘"
+        stop = threading.Event()
+        jobs = Queue()
+        stale = threading.Event()
+        self.controller.subscribe(lambda e: stale.set() if e["type"] == "tool"
+                                  and e["data"]["source"] == "voice" else None)
+        with TemporaryDirectory() as folder, ThreadPoolExecutor() as pool:
+            jobs.put(VoiceJob(self.write_pcm(folder, level=4000), 0, time.monotonic()))
+            worker = pool.submit(self.controller.voice_worker, jobs, stop)
+            try:
+                self.assertTrue(started.wait(2))
+                self.assertTrue(self.controller.handle_button("NEXT").ok)
+                self.assertTrue(self.controller.handle_button("PREVIOUS").ok)
+                self.assertEqual(self.presentation.page, 2)
+                finish.set()
+                self.assertTrue(stale.wait(2))
+            finally:
+                finish.set()
+                stop.set()
+                worker.result(timeout=2)
+        self.assertEqual(self.controller.snapshot()["last_tool"]["message"], STALE_MESSAGE)
+        self.assertEqual(self.keyboard.send_command.call_args_list, [call("NEXT"), call("PREVIOUS")])
+
+    def test_button_runs_while_system2_waits_and_search_does_not_move_page(self):
+        started, finish = threading.Event(), threading.Event()
+
+        def select(text, candidates):
+            started.set()
+            finish.wait(2)
+            return 3, {"stage": "system2", "ms": 15}
+
+        self.engine.decide.return_value = DecisionResult(9, "find_slide_by_content")
+        self.selector.choose_slide.side_effect = select
+        with ThreadPoolExecutor() as pool:
+            search = pool.submit(self.controller.run_text_command, "USB 마이크 나오는 쪽")
+            try:
+                self.assertTrue(started.wait(2))
+                button = pool.submit(self.controller.handle_button, "PREVIOUS")
+                self.assertTrue(button.result(timeout=1).ok)
+            finally:
+                finish.set()
+            outcome = search.result(timeout=2)
+        self.assertFalse(outcome.ok)
+        self.assertEqual(outcome.message, STALE_MESSAGE)
+        self.assertEqual(outcome.details["raw_calls"][0]["stage"], "system2")
+        self.keyboard.send_command.assert_called_once_with("PREVIOUS")
+
+    def test_external_page_change_rejects_decision(self):
+        def decide(text, state):
+            self.presentation.page = 3
+            return DecisionResult(5, "go_to_page", 5)
+
+        self.engine.decide.side_effect = decide
+        self.assertEqual(self.controller.run_text_command("5쪽으로").message, STALE_MESSAGE)
+        self.keyboard.send_command.assert_not_called()
+
+    def test_silent_kernel_stats_and_silent_pcm_skip_stt(self):
+        silent_stats = MicStreamStats(8, 8000, 25, 0, 0, 95, 0, 16000)
+        with TemporaryDirectory() as folder:
+            for microphone, level in ((silent_stats, 4000), (None, 0)):
+                path = self.write_pcm(folder, level)
+                self.controller._process_voice(VoiceJob(path, 0, time.monotonic(), microphone),
+                                               threading.Event())
+                self.assertIn("skipped", self.controller.snapshot()["last_stt"])
+        self.assertEqual(self.controller.snapshot()["mic_stats"]["capture_seq"], 8)
+        self.recognizer.recognize.assert_not_called()
+        self.engine.decide.assert_not_called()
+
+    def test_clipping_reports_warning_and_retains_usable_speech(self):
+        self.recognizer.recognize.return_value = ""
+        stats = MicStreamStats(9, 8000, 25, 20, 4, 32768, 50, 16000)
+        with TemporaryDirectory() as folder:
+            job = VoiceJob(self.write_pcm(folder, 4000), 0, time.monotonic(), stats)
+            self.controller._process_voice(job, threading.Event())
+        self.assertTrue(any("포화" in ev["data"].get("message", "") for ev in self.events))
+        self.recognizer.recognize.assert_called_once()
+
+    def test_manual_timer_works_without_drivers_and_unsubscribes(self):
+        with patch("modules.alsa_meter.sys.platform", "win32"):
+            self.assertFalse(check_drivers()["available"])
+        controller = VoiceCommandController()
+        received = []
+        unsubscribe = controller.subscribe(received.append)
+        self.assertTrue(controller.run_manual_tool("set_timer", 120).ok)
+        unsubscribe()
+        self.assertTrue(controller.run_manual_tool("start_timer").ok)
+        self.assertEqual([event["type"] for event in received], ["input", "tool"])
+        self.assertEqual(controller.snapshot()["timer"]["state"], "RUNNING")
+        self.assertFalse(controller.run_manual_tool("next_slide").ok)
+
+    @staticmethod
+    def write_pcm(folder, level):
+        path = Path(folder) / "utterance.pcm"
+        path.write_bytes(struct.pack("<h", level) * 8000)
+        return path
