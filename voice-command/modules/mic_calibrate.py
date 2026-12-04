@@ -5,6 +5,7 @@ import re
 import select
 import subprocess
 import sys
+import time
 
 from .alsa_meter import AlsaStreamMeter, CHECK_STATS, mixer_values
 from .config import DEFAULT_ALSA_DEVICE
@@ -24,6 +25,20 @@ class SpeechLevels:
     peak_dbfs: float | None = None
     clip_percent: float = 0.0
     max_dbfs: float | None = None
+
+
+@dataclass(frozen=True)
+class CalibrationResult:
+    ok: bool
+    message: str
+    gain_db: float | None = None
+    peak_dbfs: float | None = None
+    energy_threshold: int | None = None
+
+
+def check_cancel(cancel):
+    if cancel is not None and cancel.is_set():
+        raise ValueError("마이크 보정을 종료했습니다.")
 
 
 def minimum_speech_level(noise):
@@ -54,23 +69,36 @@ def analyze_pcm(pcm):
                         100 * clipped / speech.size, 20 * math.log10(float(np.max(peaks))))
 
 
-def capture_pcm(device, progress):
+def capture_pcm(device, progress, cancel=None):
     progress("배경 소음을 측정합니다. 안내가 나올 때까지 기다려 주세요.")
     command = ["arecord", "-q", "--fatal-errors", "-D", device, "-f", "S16_LE", "-c", "1",
                "-r", str(RATE), "-t", "raw", "-d", str(CAPTURE_SECONDS), "-"]
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0) as capture:
         quiet = bytearray()
+        deadline = time.monotonic() + 3
         try:
             while len(quiet) < RATE * 2:
-                if not select.select([capture.stdout], [], [], 3)[0]:
+                check_cancel(cancel)
+                if time.monotonic() >= deadline:
                     raise ValueError("마이크 입력을 받지 못했습니다.")
+                if not select.select([capture.stdout], [], [], .2)[0]:
+                    continue
                 chunk = capture.stdout.read(RATE * 2 - len(quiet))
                 if not chunk:
                     break
                 quiet.extend(chunk)
             if len(quiet) == RATE * 2:
                 progress("지금 평소 발표 거리와 목소리로 한 문장을 말해 주세요.")
-            rest, errors = capture.communicate(timeout=CAPTURE_SECONDS + 3)
+            deadline = time.monotonic() + CAPTURE_SECONDS + 3
+            while True:
+                check_cancel(cancel)
+                if time.monotonic() >= deadline:
+                    raise ValueError("마이크 녹음이 제시간에 끝나지 않았습니다.")
+                try:
+                    rest, errors = capture.communicate(timeout=.2)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
         finally:
             if capture.poll() is None:
                 capture.kill()
@@ -83,8 +111,8 @@ def capture_pcm(device, progress):
     return pcm
 
 
-def measure(meter, device, progress):
-    pcm = capture_pcm(device, progress)
+def measure(meter, device, progress, cancel=None):
+    pcm = capture_pcm(device, progress, cancel)
     peak, clipped, total = mixer_values(meter.control("cget", CHECK_STATS))
     if total != CAPTURE_SECONDS * RATE:
         raise ValueError(f"드라이버가 5초 분량을 받지 못했습니다 ({total} 샘플).")
@@ -105,14 +133,21 @@ def gain_db(meter):
 
 def calibrate(alsa_device=DEFAULT_ALSA_DEVICE, progress=print):
     """진행 메시지를 콜백으로 보내고 목표 도달 여부를 반환한다."""
+    return run_calibration(alsa_device, progress).ok
+
+
+def run_calibration(alsa_device=DEFAULT_ALSA_DEVICE, progress=print, cancel=None):
+    """게인, 피크, 적용된 커널 임계치를 웹 UI에 전달한다."""
     try:
-        return _calibrate(alsa_device, progress)
+        return _calibrate(alsa_device, progress, cancel)
     except (OSError, subprocess.SubprocessError, ValueError) as error:
-        progress(f"마이크 보정 중단 · {error}")
-        return False
+        message = f"마이크 보정 중단 · {error}"
+        progress(message)
+        return CalibrationResult(False, message)
 
 
-def _calibrate(alsa_device, progress):
+def _calibrate(alsa_device, progress, cancel):
+    check_cancel(cancel)
     if sys.platform != "linux":
         raise OSError("마이크 보정에는 Linux ALSA가 필요합니다.")
     meter = AlsaStreamMeter(alsa_device)
@@ -143,18 +178,23 @@ def _calibrate(alsa_device, progress):
     changed = accepted = False
     try:
         for attempt in range(3):
-            levels = measure(meter, device, progress)
+            check_cancel(cancel)
+            levels = measure(meter, device, progress, cancel)
+            check_cancel(cancel)
             if levels.peak_dbfs is None:
-                progress("말소리를 충분히 감지하지 못했습니다.")
-                return False
+                return CalibrationResult(False, "말소리를 충분히 감지하지 못했습니다.", start_db)
             clipped = levels.clip_percent >= .1
             if not clipped and lower <= levels.peak_dbfs <= upper:
                 threshold = round((minimum_speech_level(10 ** (levels.noise_dbfs / 20)) * 32768) ** 2)
-                if meter.set_energy_threshold(min(1 << 30, max(1, threshold))):
+                threshold = min(1 << 30, max(1, threshold))
+                if meter.set_energy_threshold(threshold):
                     progress(f"커널 발화 에너지 기준 적용 · {threshold}")
+                else:
+                    threshold = None
                 accepted = True
-                progress(f"보정 완료 · 게인 {current_db:.2f} dB")
-                return True
+                message = f"보정 완료 · 게인 {current_db:.2f} dB"
+                progress(message)
+                return CalibrationResult(True, message, current_db, levels.peak_dbfs, threshold)
             if attempt == 2:
                 break
 
@@ -176,8 +216,9 @@ def _calibrate(alsa_device, progress):
                 break
             progress(f"시험 게인 {current_db:.2f} → {applied_db:.2f} dB · 다시 측정합니다.")
             current_db = applied_db
-        progress("큰 말소리가 목표 범위에 들지 않았습니다.")
-        return False
+        message = "큰 말소리가 목표 범위에 들지 않았습니다."
+        progress(message)
+        return CalibrationResult(False, message, start_db, levels.peak_dbfs)
     finally:
         if changed and not accepted:
             meter.mixer("cset", GAIN, str(start_setting))

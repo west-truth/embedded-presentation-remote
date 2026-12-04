@@ -14,7 +14,7 @@ import time
 from decision import GeminiDecisionEngine
 from modules import audio, gpio
 from modules.alsa_meter import AlsaStreamMeter, CHECK_STATS, MicStreamStats
-from modules.config import DEFAULT_ALSA_DEVICE, Settings
+from modules.config import DEFAULT_ALSA_DEVICE, Settings, load_gemini_key, redact_key
 from modules.gesture import GestureReader
 from modules.keyboard import VirtualKeyboard
 from modules.presentation import Presentation
@@ -72,6 +72,7 @@ class VoiceCommandController:
         self._callbacks = []
         self._logs = deque(maxlen=50)
         self._state = {"last_input": None, "last_stt": None, "last_decision": None, "last_tool": None,
+                       "timer_led": None,
                        "mic_stats": None, "driver_status": {
                            name: False for name in ("available", "gpio_output", "mic_stream_stats", "mic_check_stats")
                        }}
@@ -92,7 +93,12 @@ class VoiceCommandController:
                     self._callbacks.remove(callback)
         return unsubscribe
 
-    def _emit(self, event_type, data):
+    def publish(self, event_type, data):
+        if event_type in ("input", "stt", "decision", "tool", "warning"):
+            try:
+                data = redact_key(data, load_gemini_key())
+            except (OSError, UnicodeError):
+                pass
         event = {"type": event_type, "timestamp": time.time(), "data": deepcopy(data)}
         state_key = {"input": "last_input", "stt": "last_stt", "decision": "last_decision",
                      "tool": "last_tool", "mic_stats": "mic_stats", "drivers": "driver_status"}
@@ -117,8 +123,22 @@ class VoiceCommandController:
 
     def check_drivers(self):
         status = check_drivers(self.settings.alsa_device)
-        self._emit("drivers", status)
+        self.publish("drivers", status)
         return status
+
+    def configure(self, settings):
+        if (settings.model_dir, settings.stt_threads) != (self.settings.model_dir, self.settings.stt_threads):
+            self.recognizer = audio.SpeechRecognizer(settings.model_dir, settings.stt_threads)
+        self.settings = settings
+
+    def open_pdf(self, path):
+        with self.keyboard_lock:
+            self.nav_seq += 1  # 열린 자료를 교체할 때 대기 중인 페이지 명령을 취소한다.
+            return self.presentation.launch_or_attach(path)
+
+    def focus_pdf(self):
+        with self.keyboard_lock:
+            return self.presentation.focus_window()
 
     def start(self):
         with self._lifecycle_lock:
@@ -150,10 +170,10 @@ class VoiceCommandController:
             ]
             for thread in self._threads:
                 thread.start()
-        self._emit("drivers", status)
+        self.publish("drivers", status)
         for message in warnings:
-            self._emit("warning", {"message": message})
-        self._emit("running", {"running": True})
+            self.publish("warning", {"message": message})
+        self.publish("running", {"running": True})
         return True
 
     def stop(self):
@@ -176,13 +196,13 @@ class VoiceCommandController:
                 self._directory.cleanup()
                 self._directory = None
                 self._stop_event = None
-        self._emit("running", {"running": False})
+        self.publish("running", {"running": False})
         return True
 
     def run_text_command(self, text):
         stop_event = self._stop_event
         nav_seq, state, revision = self._command_state()
-        self._emit("input", {"source": "text", "text": text})
+        self.publish("input", {"source": "text", "text": text})
         return self._decide_and_run(text, state, nav_seq, revision, stop_event, "text")
 
     def run_manual_tool(self, tool_name, value=None):
@@ -200,7 +220,7 @@ class VoiceCommandController:
         spec = self.registry.get(name)
         text = value if spec and spec.kind == "system2" and isinstance(value, str) else ""
         request_value = None if text else value
-        self._emit("input", {"source": source, "tool_name": name, "value": value})
+        self.publish("input", {"source": source, "tool_name": name, "value": value})
         # 버튼과 수동 코드 도구는 최신 페이지를 읽고 바로 실행한다.
         if spec and spec.kind == "system2":
             nav_seq, state, _ = self._command_state()
@@ -218,10 +238,10 @@ class VoiceCommandController:
             result = self.decision.decide(text, state)
         except COMMAND_ERRORS as error:
             outcome = ToolOutcome(False, str(error))
-            self._emit("decision", {"source": source, "error": str(error)})
+            self.publish("decision", {"source": source, "error": str(error)})
             return self._report_tool("none", source, outcome, released_at)
 
-        self._emit("decision", {"source": source, **asdict(result)})
+        self.publish("decision", {"source": source, **asdict(result)})
         if result.tool_name == "none":
             outcome = ToolOutcome(False, result.message)
         else:
@@ -275,7 +295,7 @@ class VoiceCommandController:
         data = {"source": source, "tool_name": name, "tool_id": spec.id if spec else 0, **asdict(outcome)}
         if released_at is not None:
             data["after_release_ms"] = round((time.monotonic() - released_at) * 1000)
-        self._emit("tool", data)
+        self.publish("tool", data)
         return outcome
 
     def _poll_timer(self, stop_event):
@@ -291,20 +311,28 @@ class VoiceCommandController:
                     state = self.timer.snapshot(now)
                     led.sync(state, now)
                     events = self.timer.poll_events(now)
-                if state != previous:
-                    self._emit("timer", state)
-                    previous = state
+                status = led.read_status()
+                mode = status.mode_name if status else None
+                current = (state, mode)
+                if current != previous:
+                    led_state = asdict(status) if status else None
+                    with self._state_lock:
+                        self._state["timer_led"] = led_state
+                    self.publish("timer", {**state, "led": led_state})
+                    previous = current
                 for event in events:
-                    self._emit("timer_event", {"event": event, "timer": state})
+                    self.publish("timer_event", {"event": event, "timer": state})
                 stop_event.wait(.05)
         finally:
             led.close()
+            with self._state_lock:
+                self._state["timer_led"] = None
 
     def _buttons(self, jobs, stop_event, directory, meter):
         try:
             edges = gpio.ButtonEvents(self.settings.button_pin, self.settings.gpio_chip)
         except OSError as error:
-            self._emit("warning", {"message": str(error)})
+            self.publish("warning", {"message": str(error)})
             return
         led = None
         try:
@@ -313,7 +341,7 @@ class VoiceCommandController:
                 try:
                     led = gpio.GpioOutput(pin)
                 except OSError as error:
-                    self._emit("warning", {"message": str(error)})
+                    self.publish("warning", {"message": str(error)})
             reader = GestureReader(edges)
             number = 0
             while not stop_event.is_set():
@@ -327,7 +355,7 @@ class VoiceCommandController:
                     path = directory / f"utterance-{number}.pcm"
                     self._queue_recording(path, reader, led, meter, jobs, stop_event)
         except OSError as error:
-            self._emit("warning", {"message": str(error)})
+            self.publish("warning", {"message": str(error)})
         finally:
             edges.close()
             if led is not None:
@@ -336,7 +364,7 @@ class VoiceCommandController:
     def _queue_recording(self, path, reader, led, meter, jobs, stop_event):
         with self.keyboard_lock:
             nav_seq = self.nav_seq
-        self._emit("input", {"source": "voice", "status": "recording"})
+        self.publish("input", {"source": "voice", "status": "recording"})
         queued = False
         try:
             result = self._record(path, reader, led, meter, stop_event)
@@ -345,13 +373,13 @@ class VoiceCommandController:
                 jobs.put_nowait(VoiceJob(path, nav_seq, released_at, stats))
                 queued = True
         except Full:
-            self._emit("warning", {"message": "처리 대기 중인 음성 명령이 많습니다."})
+            self.publish("warning", {"message": "처리 대기 중인 음성 명령이 많습니다."})
         except COMMAND_ERRORS as error:
-            self._emit("warning", {"message": f"녹음 오류 · {error}"})
+            self.publish("warning", {"message": f"녹음 오류 · {error}"})
         finally:
             if not queued:
                 path.unlink(missing_ok=True)
-                self._emit("input", {"source": "voice", "status": "discarded"})
+                self.publish("input", {"source": "voice", "status": "discarded"})
 
     def _record(self, path, reader, led, meter, stop_event):
         before = meter.read_stats() if meter else None
@@ -381,11 +409,11 @@ class VoiceCommandController:
         if stop_event.is_set():
             return None
         if released_at is None:
-            self._emit("warning", {"message": "녹음 시간 초과" if ready else "마이크 입력 없음"})
+            self.publish("warning", {"message": "녹음 시간 초과" if ready else "마이크 입력 없음"})
             reader.wait_release(stop_event)
             return None
         if status or not ready:
-            self._emit("warning", {"message": f"녹음 오류 {status}" if status else "마이크 입력 없음"})
+            self.publish("warning", {"message": f"녹음 오류 {status}" if status else "마이크 입력 없음"})
             return None
         stats = meter.read_stats() if before is not None else None
         if stats is not None and stats.capture_seq == before.capture_seq:
@@ -409,29 +437,29 @@ class VoiceCommandController:
                 if not stop_event.is_set():
                     self._process_voice(job, stop_event)
             except (ImportError, RuntimeError, OSError, ValueError) as error:
-                self._emit("warning", {"message": f"음성 처리 오류 · {error}"})
+                self.publish("warning", {"message": f"음성 처리 오류 · {error}"})
             finally:
                 job.path.unlink(missing_ok=True)
 
     def _process_voice(self, job, stop_event):
-        self._emit("input", {"source": "voice", "status": "recorded"})
+        self.publish("input", {"source": "voice", "status": "recorded"})
         stats = job.stats
         if stats is not None:
-            self._emit("mic_stats", {**asdict(stats), "peak_percent": round(stats.peak_percent, 1)})
+            self.publish("mic_stats", {**asdict(stats), "peak_percent": round(stats.peak_percent, 1)})
             if stats.supported:
                 if stats.pcm_frames == 0 or stats.active_windows == 0:
-                    self._emit("stt", {"text": "", "skipped": "커널에서 발화 구간을 감지하지 못했습니다."})
+                    self.publish("stt", {"text": "", "skipped": "커널에서 발화 구간을 감지하지 못했습니다."})
                     return
                 if stats.clip_windows >= 3:
-                    self._emit("warning", {"message": f"마이크 입력 포화 · {stats.clip_windows}/{stats.total_windows} 구간"})
+                    self.publish("warning", {"message": f"마이크 입력 포화 · {stats.clip_windows}/{stats.total_windows} 구간"})
         samples = audio.read_samples(job.path)
         if samples is None:
-            self._emit("stt", {"text": "", "skipped": "녹음이 짧거나 입력이 너무 작습니다."})
+            self.publish("stt", {"text": "", "skipped": "녹음이 짧거나 입력이 너무 작습니다."})
             return
 
         _, state, revision = self._command_state()
         started = time.monotonic()
         text = self.recognizer.recognize(samples).strip()
-        self._emit("stt", {"text": text, "latency_ms": round((time.monotonic() - started) * 1000)})
+        self.publish("stt", {"text": text, "latency_ms": round((time.monotonic() - started) * 1000)})
         if text:
             self._decide_and_run(text, state, job.nav_seq, revision, stop_event, "voice", job.released_at)
