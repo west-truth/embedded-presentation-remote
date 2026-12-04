@@ -39,9 +39,9 @@ export function TimerPanel({ state, pending, perform }: PanelProps) {
   const pdfPath = state.pdf ?? state.pdf_path;
   const ledOn = Boolean(timer_led?.level);
   const ledText = timer_led_pin > 0
-    ? `GPIO${timer_led_pin} 적색 LED · ${timer_led ? ledModes[timer_led.mode_name] ?? timer_led.mode_name
+    ? `GPIO${timer_led_pin} 타이머 LED · ${timer_led ? ledModes[timer_led.mode_name] ?? timer_led.mode_name
       : state.running ? '사용 불가' : '리모컨 대기'}`
-    : '적색 LED 꺼짐';
+    : '타이머 LED 꺼짐';
   const remaining = timer.remaining_seconds;
   const progressVariant = timer.state === 'FINISHED' ? 'error'
     : timer.state === 'RUNNING' && remaining <= 60 ? 'warning' : 'accent';
@@ -59,7 +59,8 @@ export function TimerPanel({ state, pending, perform }: PanelProps) {
           max={Math.max(timer.duration_seconds, 1)} variant={progressVariant} />
         <div className="clock-meta">
           <span className="led">
-            <StatusDot variant={ledOn ? 'error' : 'neutral'} label={ledOn ? '적색 LED 켜짐' : '적색 LED 꺼짐'}
+            <StatusDot variant={ledOn ? (timer.state === 'FINISHED' ? 'error' : 'warning') : 'neutral'}
+              label={ledOn ? '타이머 LED 켜짐' : '타이머 LED 꺼짐'}
               isPulsing={ledOn && timer.state === 'RUNNING'} />
             <Text type="supporting" color="secondary">{ledText}</Text>
           </span>

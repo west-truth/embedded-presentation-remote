@@ -133,12 +133,12 @@ export function HardwarePanel({ state, pending, perform }: PanelProps) {
         <Text type="supporting" color="secondary">2초 동안 켠 뒤 끕니다</Text>
       </Subhead>
       <div className="row">
-        <Button label="녹색 LED · GPIO18" icon={<StatusDot variant="success" label="녹색" />}
+        <Button label="녹음 LED · GPIO18" icon={<StatusDot variant="neutral" label="녹음 LED" />}
           isDisabled={ledBusy} isLoading={pending.has('led18')}
-          onClick={() => void perform('led18', '/api/hardware/led-test', { pin: 18 }, '녹색 LED 점검을 마쳤습니다.')} />
-        <Button label="적색 LED · GPIO23" icon={<StatusDot variant="error" label="적색" />}
+          onClick={() => void perform('led18', '/api/hardware/led-test', { pin: 18 }, '녹음 LED 점검을 마쳤습니다.')} />
+        <Button label="타이머 LED · GPIO23" icon={<StatusDot variant="neutral" label="타이머 LED" />}
           isDisabled={ledBusy} isLoading={pending.has('led23')}
-          onClick={() => void perform('led23', '/api/hardware/led-test', { pin: 23 }, '적색 LED 점검을 마쳤습니다.')} />
+          onClick={() => void perform('led23', '/api/hardware/led-test', { pin: 23 }, '타이머 LED 점검을 마쳤습니다.')} />
       </div>
       {ledBusy && <Text type="supporting" color="secondary" display="block">
         리모컨 실행 중에는 LED 점검을 할 수 없습니다.
