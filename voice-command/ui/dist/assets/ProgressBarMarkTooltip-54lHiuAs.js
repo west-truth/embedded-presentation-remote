@@ -1,0 +1,1 @@
+import{j as t,T as e}from"./index-D5MzxVXI.js";import"./react-t-g94lUe.js";function i({content:o,children:r}){return t.jsx(e,{content:o,placement:"above",focusTrigger:"always",children:r})}export{i as default};
