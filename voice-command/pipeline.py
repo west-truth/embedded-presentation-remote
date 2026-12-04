@@ -14,7 +14,7 @@ import time
 
 from decision import GeminiDecisionEngine
 from modules import audio, gpio
-from modules.alsa_meter import AlsaStreamMeter, CHECK_STATS, MicStreamStats
+from modules.alsa_meter import AlsaStreamMeter, MicStreamStats
 from modules.config import DEFAULT_ALSA_DEVICE, Settings, load_gemini_key, redact_key
 from modules.gesture import GestureReader
 from modules.keyboard import VirtualKeyboard
@@ -33,12 +33,12 @@ COMMAND_ERRORS = (OSError, ValueError, subprocess.SubprocessError, http.client.H
 def check_drivers(alsa_device=DEFAULT_ALSA_DEVICE, *, meter=None):
     try:
         meter = AlsaStreamMeter(alsa_device) if meter is None else meter
-        stream, calibration = meter.available, meter.supports(CHECK_STATS)
+        stream = meter.available
     except ValueError:
-        stream = calibration = False
+        stream = False
     gpio_output = gpio.output_available()
-    return {"available": gpio_output or stream or calibration, "gpio_output": gpio_output,
-            "mic_stream_stats": stream, "mic_check_stats": calibration}
+    return {"available": gpio_output or stream, "gpio_output": gpio_output,
+            "mic_stream_stats": stream}
 
 
 @dataclass(frozen=True)
@@ -85,7 +85,7 @@ class VoiceCommandController:
         self._state = {"last_input": None, "last_stt": None, "last_decision": None, "last_tool": None,
                        "timer_led": None,
                        "mic_stats": None, "driver_status": {
-                           name: False for name in ("available", "gpio_output", "mic_stream_stats", "mic_check_stats")
+                           "available": False, "gpio_output": False, "mic_stream_stats": False
                        }}
 
     @property

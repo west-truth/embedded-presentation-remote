@@ -1,3 +1,4 @@
+from dataclasses import replace
 import os
 from pathlib import Path
 from queue import Queue
@@ -16,7 +17,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from modules import audio, config, gpio, mic_calibrate
-from modules.alsa_meter import AlsaStreamMeter, parse_alsa_target
+from modules.alsa_meter import AlsaStreamMeter, MicStreamStats, parse_alsa_target
 from modules.candidates import extract_candidates
 from modules.gesture import GestureReader
 from modules.presentation import Presentation, SlideIndex
@@ -210,6 +211,7 @@ class DriverTests(unittest.TestCase):
         with patch("modules.alsa_meter.sys.platform", "linux"), \
                 patch("modules.alsa_meter.subprocess.check_output", return_value=output) as command:
             meter = AlsaStreamMeter("plughw:CARD=USB,DEV=2")
+            self.assertTrue(meter.available)
             stats = meter.read_stats()
             self.assertTrue(stats.supported)
             self.assertEqual(stats.active_windows, 20)
@@ -221,8 +223,11 @@ class DriverTests(unittest.TestCase):
             command.return_value = output + ",0"
             zero_run = meter.read_stats()
             self.assertEqual((zero_run.max_run_windows, zero_run.max_run_ms), (0, 0))
-            self.assertTrue(meter.supports("Mic Check Stats"))
-            self.assertIn("iface=PCM,name=Mic Check Stats,device=2", command.call_args.args[0])
+            self.assertEqual(command.call_args.args[0],
+                             ["amixer", "-c", "USB", "cget", "iface=PCM,name=Mic Stream Stats,device=2"])
+            self.assertTrue(meter.set_energy_threshold(9664))
+            self.assertEqual(command.call_args.args[0],
+                             ["amixer", "-c", "USB", "cset", "iface=PCM,name=Mic Energy Threshold,device=2", "9664"])
 
     def test_kernel_ac_variance_at_96khz_and_longest_active_run(self):
         # Stereo at 96 kHz, with all speech energy in the right channel.
@@ -277,16 +282,58 @@ class MicCalibrationTests(unittest.TestCase):
         pcm[1:8 * frame:2] = -1000
         pcm[rate::2] = 16384
         pcm[rate + 1::2] = -16384
+        before = MicStreamStats(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        after = MicStreamStats(1, 240000, 250, 200, 0, 16384, 0, rate, 200)
         meter = Mock()
-        meter.control.return_value = f": values=16384,0,{5 * rate}"
+        meter.read_stats.side_effect = [before, after]
         logs = []
         with patch("modules.mic_calibrate.capture_pcm", return_value=pcm.tobytes()):
             levels = mic_calibrate.measure(meter, "hw:USB,0", logs.append)
         self.assertTrue(levels.noise_unstable)
         self.assertTrue(any("배경 소음이 불안정" in log for log in logs))
 
+    def test_measure_accepts_extra_usb_frames_and_reads_stats_around_capture(self):
+        after = MicStreamStats(2, 240960, 251, 100, 1, 16384, 3, mic_calibrate.RATE, 20)
+        levels = mic_calibrate.SpeechLevels(-60, 1)
+        for before in (None, replace(after, capture_seq=1)):
+            with self.subTest(before=before):
+                meter = Mock()
+                meter.read_stats.side_effect = [before, after]
+                logs = []
+                progress = logs.append
+                with patch("modules.mic_calibrate.capture_pcm", return_value=b"pcm") as capture, \
+                        patch("modules.mic_calibrate.analyze_pcm", return_value=levels):
+                    meter.attach_mock(capture, "capture_pcm")
+                    self.assertEqual(mic_calibrate.measure(meter, "hw:USB,0", progress), levels)
+                self.assertEqual(meter.mock_calls, [call.read_stats(), call.capture_pcm("hw:USB,0", progress, None),
+                                                    call.read_stats()])
+                self.assertIn("드라이버 측정 · 최대 입력 50.0% · 전체 잘림 3/240960", logs)
+
+    def test_measure_rejects_missing_stale_unsupported_or_short_stats(self):
+        before = MicStreamStats(1, 240000, 250, 100, 0, 16384, 0, mic_calibrate.RATE, 20)
+        fresh = replace(before, capture_seq=2)
+        for after, error in ((None, "드라이버 통계"), (before, "드라이버 통계"),
+                             (replace(fresh, stream_rate=0), "드라이버 통계"),
+                             (replace(fresh, pcm_frames=239999), "239999 프레임")):
+            with self.subTest(after=after):
+                meter = Mock()
+                meter.read_stats.side_effect = [before, after]
+                with patch("modules.mic_calibrate.capture_pcm"), patch("modules.mic_calibrate.analyze_pcm") as analyze:
+                    with self.assertRaisesRegex(ValueError, error):
+                        mic_calibrate.measure(meter, "hw:USB,0", Mock())
+                analyze.assert_not_called()
+
+    def test_calibration_requires_mic_stream_stats_control(self):
+        meter = Mock(available=False)
+        with patch("modules.mic_calibrate.sys.platform", "linux"), \
+                patch("modules.mic_calibrate.AlsaStreamMeter", return_value=meter):
+            result = mic_calibrate.run_calibration(progress=Mock())
+        self.assertFalse(result.ok)
+        self.assertIn("Mic Stream Stats", result.message)
+        self.assertEqual(meter.mock_calls, [])
+
     def test_progress_callback_and_energy_threshold(self):
-        meter = Mock(card="USB", device=0, set_energy_threshold=Mock(return_value=True))
+        meter = Mock(available=True, card="USB", device=0, set_energy_threshold=Mock(return_value=True))
         meter.mixer.return_value = ": values=0"
         levels = mic_calibrate.SpeechLevels(-60, 1, -6, 0, -6)
         logs = []
@@ -303,7 +350,7 @@ class MicCalibrationTests(unittest.TestCase):
         meter.set_energy_threshold.assert_called_once()
 
     def test_failed_threshold_write_is_reported_as_gain_only(self):
-        meter = Mock(card="USB", device=0, set_energy_threshold=Mock(return_value=False))
+        meter = Mock(available=True, card="USB", device=0, set_energy_threshold=Mock(return_value=False))
         meter.mixer.return_value = ": values=0"
         levels = mic_calibrate.SpeechLevels(-60, 1, -6, 0, -6)
         logs = []
@@ -319,7 +366,7 @@ class MicCalibrationTests(unittest.TestCase):
         self.assertIn(result.message, logs)
 
     def test_failed_gain_adjustment_restores_original_setting(self):
-        meter = Mock(card="USB", device=0)
+        meter = Mock(available=True, card="USB", device=0)
         meter.mixer.side_effect = lambda action, name, *_: "Mono: Playback [on]" if (
             action, name) == ("sget", mic_calibrate.AGC) else ": values=3"
         low = mic_calibrate.SpeechLevels(-60, 1, -16, 0, -16)
@@ -337,7 +384,7 @@ class MicCalibrationTests(unittest.TestCase):
         self.assertTrue(any("복원" in line for line in logs))
 
     def test_cancelled_calibration_restores_agc(self):
-        meter = Mock(card="USB", device=0)
+        meter = Mock(available=True, card="USB", device=0)
         meter.mixer.side_effect = lambda action, name, *_: "Mono: Playback [on]" if (
             action, name) == ("sget", mic_calibrate.AGC) else ": values=3"
         cancel = threading.Event()

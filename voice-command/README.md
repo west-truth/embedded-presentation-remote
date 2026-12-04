@@ -63,7 +63,7 @@ python3 main.py --test-text "2분 타이머 맞추고 시작해"
 ## 커널 드라이버
 
 - `mygpio_output.c`는 `/dev/mygpio_output`을 통해 핀별 배타 소유권을 관리합니다. 녹음 상태는 GPIO18에 표시하고, 리모컨 실행 중 타이머는 기본 GPIO23의 커널 `hrtimer`로 종료 1분 전과 종료 시점에 점멸합니다.
-- `usb-mic-check.patch`는 `snd-usb-audio`에 `Mic Stream Stats`, `Mic Check Stats`, `Mic Energy Threshold`를 추가합니다. 보정은 5초씩 측정하며 필요할 때 게인을 바꿔 다시 측정합니다.
+- `usb-mic-check.patch`는 `snd-usb-audio`를 사용하는 모든 표준 USB 마이크의 캡처 장치에 `Mic Stream Stats`(9개 값)와 `Mic Energy Threshold`(1개 값)를 추가합니다. 통계 측정은 8~96 kHz의 모노 또는 스테레오 `S16_LE` PCM을 지원하며, 보정은 5초씩 측정하고 필요할 때 게인을 바꿔 다시 측정합니다.
 - 커널 모듈은 Pi에서 실행 중인 커널과 버전을 맞춘 빌드가 필요합니다. 드라이버가 없는 개발 환경에서는 대시보드와 텍스트·수동 타이머 테스트를 실행할 수 있습니다.
 
 ## PC에서 빌드하고 테스트

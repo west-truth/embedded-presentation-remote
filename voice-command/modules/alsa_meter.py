@@ -6,7 +6,7 @@ import sys
 from .config import DEFAULT_ALSA_DEVICE
 
 STREAM_STATS = "Mic Stream Stats"
-CHECK_STATS = "Mic Check Stats"
+ENERGY_THRESHOLD = "Mic Energy Threshold"
 
 
 @dataclass(frozen=True)
@@ -28,6 +28,10 @@ class MicStreamStats:
     @property
     def peak_percent(self):
         return 100 * self.stream_peak / 32768
+
+    @property
+    def clipped_samples(self):
+        return self.stream_clipped
 
     @property
     def max_run_ms(self):
@@ -92,7 +96,7 @@ class AlsaStreamMeter:
     def set_energy_threshold(self, threshold):
         if self.available:
             try:
-                self.control("cset", "Mic Energy Threshold", str(threshold))
+                self.control("cset", ENERGY_THRESHOLD, str(threshold))
                 return True
             except (OSError, subprocess.SubprocessError):
                 pass

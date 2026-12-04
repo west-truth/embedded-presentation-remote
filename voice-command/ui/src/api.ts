@@ -99,9 +99,9 @@ interface Presentation {
 }
 
 interface Drivers {
+  available: boolean;
   gpio_output: boolean;
   mic_stream_stats: boolean;
-  mic_check_stats: boolean;
 }
 
 type EventName = keyof EventData;
@@ -150,7 +150,7 @@ const initialState: DashboardState = {
   api_key_configured: false, api_key_masked: null, pdf: null, window_id: null,
   current_page: null, page_count: 0, timer_led: null, platform: '',
   timer: { state: 'IDLE', remaining_seconds: 0, duration_seconds: 0 },
-  driver_status: { gpio_output: false, mic_stream_stats: false, mic_check_stats: false },
+  driver_status: { available: false, gpio_output: false, mic_stream_stats: false },
   calibration: { status: 'idle', logs: [], result: null },
   mic_stats: null, last_input: null, last_stt: null, last_decision: null, last_tool: null,
   recent_logs: [],

@@ -400,9 +400,15 @@ class PipelineTests(unittest.TestCase):
         mic = self.controller.snapshot()["mic_stats"]
         self.assertEqual((mic["max_run_windows"], mic["max_run_ms"]), (17, 340))
 
+    def test_driver_status_uses_gpio_and_mic_stream_stats(self):
+        for gpio, mic in ((False, False), (True, False), (False, True), (True, True)):
+            with self.subTest(gpio=gpio, mic=mic), patch("pipeline.gpio.output_available", return_value=gpio):
+                meter = Mock(available=mic)
+                self.assertEqual(check_drivers(meter=meter), {"available": gpio or mic, "gpio_output": gpio,
+                                                              "mic_stream_stats": mic})
+                self.assertEqual(meter.mock_calls, [])
+
     def test_manual_timer_works_without_drivers_and_unsubscribes(self):
-        with patch("modules.alsa_meter.sys.platform", "win32"):
-            self.assertFalse(check_drivers()["available"])
         controller = VoiceCommandController()
         received = []
         unsubscribe = controller.subscribe(received.append)

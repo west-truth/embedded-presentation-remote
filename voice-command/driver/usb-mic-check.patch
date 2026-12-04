@@ -1,19 +1,6 @@
 --- a/sound/usb/card.h
 +++ b/sound/usb/card.h
-@@ -183,6 +183,12 @@
- 	unsigned long flags;
- 	unsigned int speed;		/* USB_SPEED_XXX */
- 
-+	/* First five seconds for legacy Mic Check Stats. */
-+	bool mic_meter;
-+	unsigned int mic_peak;
-+	unsigned int mic_clipped;
-+	unsigned int mic_samples;
-+
- 	u64 formats;			/* format bitmasks (all or'ed) */
- 	unsigned int num_formats;		/* number of supported audio formats (list) */
- 	struct list_head fmt_list;	/* format list */
-@@ -199,6 +205,25 @@
+@@ -199,6 +199,25 @@
  	bool trigger_tstamp_pending_update; /* trigger timestamp being updated from initial estimate */
  	bool lowlatency_playback;	/* low-latency playback mode */
  	struct media_ctl *media_ctl;
@@ -41,19 +28,10 @@
  struct snd_usb_stream {
 --- a/sound/usb/stream.c
 +++ b/sound/usb/stream.c
-@@ -72,6 +72,130 @@
+@@ -72,6 +72,99 @@
  	}
  }
  
-+static int mic_check_info(struct snd_kcontrol *ctl, struct snd_ctl_elem_info *info)
-+{
-+	info->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
-+	info->count = 3;
-+	info->value.integer.min = 0;
-+	info->value.integer.max = INT_MAX;
-+	return 0;
-+}
-+
 +static int mic_stream_info(struct snd_kcontrol *ctl, struct snd_ctl_elem_info *info)
 +{
 +	info->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
@@ -69,20 +47,6 @@
 +	info->count = 1;
 +	info->value.integer.min = 1;
 +	info->value.integer.max = 1U << 30;
-+	return 0;
-+}
-+
-+static int mic_check_get(struct snd_kcontrol *ctl, struct snd_ctl_elem_value *value)
-+{
-+	struct snd_usb_substream *subs = snd_kcontrol_chip(ctl);
-+	long *result = value->value.integer.value;
-+	unsigned long flags;
-+
-+	spin_lock_irqsave(&subs->lock, flags);
-+	result[0] = subs->mic_peak;
-+	result[1] = subs->mic_clipped;
-+	result[2] = subs->mic_samples;
-+	spin_unlock_irqrestore(&subs->lock, flags);
 +	return 0;
 +}
 +
@@ -131,14 +95,6 @@
 +	return 1;
 +}
 +
-+static const struct snd_kcontrol_new mic_check_control = {
-+	.iface = SNDRV_CTL_ELEM_IFACE_PCM,
-+	.name = "Mic Check Stats",
-+	.access = SNDRV_CTL_ELEM_ACCESS_READ | SNDRV_CTL_ELEM_ACCESS_VOLATILE,
-+	.info = mic_check_info,
-+	.get = mic_check_get,
-+};
-+
 +static const struct snd_kcontrol_new mic_stream_control = {
 +	.iface = SNDRV_CTL_ELEM_IFACE_PCM,
 +	.name = "Mic Stream Stats",
@@ -172,15 +128,12 @@
  /*
   * initialize the substream instance.
   */
-@@ -114,6 +238,14 @@
+@@ -114,6 +207,11 @@
  	}
  
  	snd_usb_preallocate_buffer(subs);
 +	if (stream == SNDRV_PCM_STREAM_CAPTURE) {
 +		subs->energy_threshold = 9664;
-+		subs->mic_meter = (as->chip->usb_id == USB_ID(0x08bb, 0x2902));
-+		if (subs->mic_meter)
-+			add_mic_control(subs, &mic_check_control);
 +		add_mic_control(subs, &mic_stream_control);
 +		add_mic_control(subs, &mic_threshold_control);
 +	}
@@ -197,7 +150,7 @@
  #include <linux/ratelimit.h>
  #include <linux/usb.h>
  #include <linux/usb/audio.h>
-@@ -1311,6 +1312,120 @@
+@@ -1311,6 +1312,109 @@
  	return 0;
  }
  
@@ -233,9 +186,6 @@
 +	subs->win_sum[1] = 0;
 +	subs->win_clipped = false;
 +
-+	subs->mic_peak = 0;
-+	subs->mic_clipped = 0;
-+	subs->mic_samples = 0;
 +	spin_unlock_irqrestore(&subs->lock, flags);
 +}
 +
@@ -245,14 +195,13 @@
 +			       const u8 *data, unsigned int bytes)
 +{
 +	unsigned int channels = runtime->channels;
-+	unsigned int frames, legacy_limit, ch;
++	unsigned int frames, ch;
 +
 +	if (!mic_format_supported(runtime))
 +		return;
 +
 +	/* Mono and stereo S16 frames occupy 2 and 4 bytes, respectively. */
 +	frames = bytes >> channels;
-+	legacy_limit = 5U * runtime->rate * channels;
 +	subs->stream_frames += frames;
 +
 +	while (frames--) {
@@ -264,13 +213,6 @@
 +			bool clipped = (sample == -32768 || sample == 32767);
 +
 +			data += sizeof(s16);
-+			if (subs->mic_meter && subs->mic_samples < legacy_limit) {
-+				if (mag > subs->mic_peak)
-+					subs->mic_peak = mag;
-+				if (clipped)
-+					subs->mic_clipped++;
-+				subs->mic_samples++;
-+			}
 +			if (mag > subs->stream_peak)
 +				subs->stream_peak = mag;
 +			if (clipped) {
@@ -318,7 +260,7 @@
  /* Since a URB can handle only a single linear buffer, we must use double
   * buffering when the data to be transferred overflows the buffer boundary.
   * To avoid inconsistencies when updating hwptr_done, we use double buffering
-@@ -1367,6 +1482,8 @@
+@@ -1367,6 +1471,8 @@
  		}
  		/* update the current pointer */
  		scoped_guard(spinlock_irqsave, &subs->lock) {
@@ -327,7 +269,7 @@
  			oldptr = subs->hwptr_done;
  			subs->hwptr_done += bytes;
  			if (subs->hwptr_done >= subs->buffer_bytes)
-@@ -1773,6 +1890,7 @@
+@@ -1773,6 +1879,7 @@
  
  	switch (cmd) {
  	case SNDRV_PCM_TRIGGER_START:

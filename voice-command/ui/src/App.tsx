@@ -180,9 +180,10 @@ function EventLog({ logs }: { logs: RemoteEvent[] }) {
 }
 
 function Readiness({ state, loaded }: { state: DashboardState; loaded: boolean }) {
+  const { gpio_output, mic_stream_stats } = state.driver_status;
   const items = [
-    { label: 'GPIO 드라이버', ok: state.driver_status.gpio_output, waiting: '미연결' },
-    { label: 'USB 마이크 드라이버', ok: state.driver_status.mic_stream_stats, waiting: '미연결' },
+    { label: 'GPIO 드라이버', ok: gpio_output, waiting: '미연결' },
+    { label: 'USB 마이크 드라이버', ok: mic_stream_stats, waiting: '미연결' },
     { label: 'Gemini API 키', ok: state.api_key_configured, waiting: '미설정' },
     { label: 'STT 모델', ok: state.stt_model_ready, waiting: '모델 없음' },
     { label: 'Silero VAD 모델', ok: state.vad_model_ready, waiting: '에너지 감지' },

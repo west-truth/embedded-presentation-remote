@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from .alsa_meter import AlsaStreamMeter, CHECK_STATS, mixer_values
+from .alsa_meter import AlsaStreamMeter, mixer_values
 from .config import DEFAULT_ALSA_DEVICE
 
 GAIN = "name=Mic Capture Volume"
@@ -123,11 +123,16 @@ def capture_pcm(device, progress, cancel=None):
 
 
 def measure(meter, device, progress, cancel=None):
+    before = meter.read_stats()
     pcm = capture_pcm(device, progress, cancel)
-    peak, clipped, total = mixer_values(meter.control("cget", CHECK_STATS))
-    if total != CAPTURE_SECONDS * RATE:
-        raise ValueError(f"드라이버가 5초 분량을 받지 못했습니다 ({total} 샘플).")
-    progress(f"드라이버 측정 · 최대 입력 {100 * peak / 32768:.1f}% · 전체 잘림 {clipped}/{total}")
+    after = meter.read_stats()
+    if (after is None or not after.supported or
+            (before is not None and after.capture_seq == before.capture_seq)):
+        raise ValueError("이번 녹음의 드라이버 통계를 받지 못했습니다.")
+    # USB URB는 arecord가 5초 분량을 읽고 멈추는 동안 추가 프레임을 받을 수 있다.
+    if after.pcm_frames < CAPTURE_SECONDS * RATE:
+        raise ValueError(f"드라이버가 5초 분량을 받지 못했습니다 ({after.pcm_frames} 프레임).")
+    progress(f"드라이버 측정 · 최대 입력 {after.peak_percent:.1f}% · 전체 잘림 {after.clipped_samples}/{after.pcm_frames}")
     levels = analyze_pcm(pcm)
     progress(f"발화 {levels.speech_seconds:.1f}초 · 배경 소음 {levels.noise_dbfs:.1f} dBFS")
     if levels.noise_unstable:
@@ -164,8 +169,8 @@ def _calibrate(alsa_device, progress, cancel):
     if sys.platform != "linux":
         raise OSError("마이크 보정에는 Linux ALSA가 필요합니다.")
     meter = AlsaStreamMeter(alsa_device)
-    if not meter.supports(CHECK_STATS):
-        raise OSError("커널 Mic Check Stats 컨트롤을 찾지 못했습니다.")
+    if not meter.available:
+        raise OSError("커널 Mic Stream Stats 컨트롤을 찾지 못했습니다.")
     device = alsa_device if meter.card == "default" else f"hw:{meter.card},{meter.device}"
     try:
         agc_states = set(re.findall(r"\[(on|off)\]", meter.mixer("sget", AGC)))

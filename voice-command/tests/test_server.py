@@ -101,7 +101,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(state["calibration"]["status"], "idle")
         self.assertEqual(state["timer_led_pin"], 23)
         self.assertIn("platform", state)
-        self.assertIn("driver_status", state)
+        self.assertEqual(state["driver_status"], {"available": False, "gpio_output": False, "mic_stream_stats": False})
         tools = self.get_json("/api/tools")
         by_id = {tool["id"]: tool for tool in tools}
         self.assertTrue(set(range(1, 16)) <= by_id.keys())
@@ -232,7 +232,6 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(body["message"], "리모컨 중지 후 LED 점검을 실행하세요.")
             self.assertFalse(self.post("/api/remote/stop", {})["running"])
         edges.close.assert_called_once()
-        self.assertIn("gpio_output", self.post("/api/drivers/check", {}))
         self.post("/api/hardware/led-test", {"pin": 17}, expected=400)
         with patch("server.gpio.GpioOutput", side_effect=OSError), patch("server.gpio.output_available", return_value=False):
             self.post("/api/hardware/led-test", {"pin": 23}, expected=422)
@@ -241,6 +240,13 @@ class ServerTests(unittest.TestCase):
             sleep.assert_called_once_with(2)
             self.assertEqual(output.return_value.write.call_args_list, [call(True), call(False)])
             output.return_value.close.assert_called_once()
+
+    def test_driver_check_reports_mic_stream_stats_in_response_and_state(self):
+        with patch("pipeline.AlsaStreamMeter", return_value=Mock(available=True)), \
+                patch("pipeline.gpio.output_available", return_value=False):
+            status = {"available": True, "gpio_output": False, "mic_stream_stats": True}
+            self.assertEqual(self.post("/api/drivers/check", {}), {"ok": True, **status})
+            self.assertEqual(self.get_json("/api/state")["driver_status"], status)
 
     def test_remote_start_reports_missing_or_busy_button_without_starting_workers(self):
         for error, code in ((OSError("버튼 장치 없음"), 422), (OSError(EBUSY, "핀 점유 중"), 409)):
