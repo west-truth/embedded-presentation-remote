@@ -17,6 +17,7 @@ CAPTURE_SECONDS = 5
 FRAME_SAMPLES = RATE // 50  # 20ms
 TARGET_PEAK_DBFS = -6
 PEAK_TOLERANCE_DB = 3
+UNSTABLE_NOISE_DBFS = -45
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,7 @@ class SpeechLevels:
     peak_dbfs: float | None = None
     clip_percent: float = 0.0
     max_dbfs: float | None = None
+    noise_unstable: bool = False
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,7 @@ class CalibrationResult:
     gain_db: float | None = None
     peak_dbfs: float | None = None
     energy_threshold: int | None = None
+    threshold_applied: bool = False
 
 
 def check_cancel(cancel):
@@ -53,21 +56,26 @@ def analyze_pcm(pcm):
         raise ValueError("배경 소음 1초와 이후 20ms 단위의 PCM이 필요합니다.")
     frames = np.frombuffer(pcm, dtype="<i2").reshape(-1, FRAME_SAMPLES)
     samples = frames.astype(np.float32) / 32768
-    rms = np.sqrt(np.mean(samples ** 2, axis=1))
+    frames_ac = samples - np.mean(samples, axis=1, keepdims=True)
+    rms = np.sqrt(np.mean(frames_ac ** 2, axis=1))
     quiet_frames = RATE // FRAME_SAMPLES
-    noise = max(float(np.median(rms[:quiet_frames])), 1 / 32768)
+    background = rms[:quiet_frames]
+    noise = max(float(np.median(background)), 1 / 32768)
+    noise_p90 = float(np.percentile(background, 90))
+    noise_unstable = noise_p90 >= max(noise * 10 ** (12 / 20), 10 ** (UNSTABLE_NOISE_DBFS / 20))
     noise_dbfs = 20 * math.log10(noise)
     active = rms[quiet_frames:] >= minimum_speech_level(noise)
     speech_seconds = float(np.count_nonzero(active) * FRAME_SAMPLES / RATE)
     if speech_seconds < 0.4:
-        return SpeechLevels(noise_dbfs, speech_seconds)
+        return SpeechLevels(noise_dbfs, speech_seconds, noise_unstable=noise_unstable)
 
     speech = frames[quiet_frames:][active]
     peaks = np.max(np.abs(samples[quiet_frames:][active]), axis=1)
     clipped = np.count_nonzero((speech == -32768) | (speech == 32767))
     return SpeechLevels(noise_dbfs, speech_seconds,
                         20 * math.log10(float(np.percentile(peaks, 95))),
-                        100 * clipped / speech.size, 20 * math.log10(float(np.max(peaks))))
+                        100 * clipped / speech.size, 20 * math.log10(float(np.max(peaks))),
+                        noise_unstable)
 
 
 def capture_pcm(device, progress, cancel=None):
@@ -120,6 +128,8 @@ def measure(meter, device, progress, cancel=None):
     progress(f"드라이버 측정 · 최대 입력 {100 * peak / 32768:.1f}% · 전체 잘림 {clipped}/{total}")
     levels = analyze_pcm(pcm)
     progress(f"발화 {levels.speech_seconds:.1f}초 · 배경 소음 {levels.noise_dbfs:.1f} dBFS")
+    if levels.noise_unstable:
+        progress("첫 1초의 배경 소음이 불안정했습니다. 조용한 상태에서 다시 보정하면 더 정확합니다.")
     if levels.peak_dbfs is not None:
         progress(f"큰 말소리 {levels.peak_dbfs:.1f} dBFS · 말소리 잘림 {levels.clip_percent:.2f}%")
     return levels
@@ -191,14 +201,17 @@ def _calibrate(alsa_device, progress, cancel):
             if not clipped and lower <= levels.peak_dbfs <= upper:
                 threshold = round((minimum_speech_level(10 ** (levels.noise_dbfs / 20)) * 32768) ** 2)
                 threshold = min(1 << 30, max(1, threshold))
-                if meter.set_energy_threshold(threshold):
-                    progress(f"커널 발화 에너지 기준 적용 · {threshold}")
+                threshold_applied = meter.set_energy_threshold(threshold)
+                if threshold_applied:
+                    progress(f"커널 AC 에너지 기준 적용 · {threshold}")
+                    message = f"보정 완료 · 게인 {current_db:.2f} dB"
                 else:
                     threshold = None
+                    message = f"게인 보정 완료 · 커널 임계치 적용 실패 · 게인 {current_db:.2f} dB"
                 accepted = True
-                message = f"보정 완료 · 게인 {current_db:.2f} dB"
                 progress(message)
-                return CalibrationResult(True, message, current_db, levels.peak_dbfs, threshold)
+                return CalibrationResult(True, message, current_db, levels.peak_dbfs, threshold,
+                                         threshold_applied)
             if attempt == 2:
                 break
 

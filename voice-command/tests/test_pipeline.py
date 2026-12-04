@@ -49,6 +49,7 @@ class FakePresentation:
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("modules.vad.find_vad_model", return_value=None))
         self.presentation = FakePresentation()
         self.keyboard = Mock()
         self.keyboard.send_command.side_effect = self.presentation.send
@@ -155,7 +156,7 @@ class PipelineTests(unittest.TestCase):
         process.poll.return_value = None
 
         def record(path, device):
-            path.write_bytes(struct.pack("<h", 4000) * 8000)
+            path.write_bytes(struct.pack("<hh", 4000, -4000) * 4000)
             return process
 
         previous = MicStreamStats(3, 0, 0, 0, 0, 0, 0, 0)
@@ -181,6 +182,52 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(led.write.call_args_list, [call(True), call(False)])
         self.assertEqual(self.controller.snapshot()["mic_stats"]["capture_seq"], 4)
         self.keyboard.send_command.assert_called_once_with(1)
+
+    def test_fast_release_preserves_pcm_written_during_recorder_stop(self):
+        reader = Mock()
+        reader.check_released.return_value = True
+        process = Mock(poll=Mock(return_value=None))
+        jobs = Queue()
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "quick.pcm"
+
+            def finish(_process, _tail):
+                path.write_bytes(b"\0\0" * 3200)
+                return 0
+
+            with patch("pipeline.audio.start_recording", return_value=process), \
+                    patch("pipeline.audio.stop_recording", side_effect=finish):
+                self.controller._queue_recording(path, reader, None, None, jobs, threading.Event())
+            job = jobs.get_nowait()
+            self.assertEqual(job.path, path)
+            self.assertIsNotNone(job.released_at)
+            self.assertTrue(path.is_file())
+        reader.wait_release.assert_not_called()
+
+    def test_recording_cap_queues_valid_capture_before_waiting_for_release(self):
+        reader = Mock()
+        reader.check_released.return_value = False
+        process = Mock(poll=Mock(return_value=None))
+        stop = threading.Event()
+        jobs = Queue()
+        with TemporaryDirectory() as folder:
+            path = self.write_pcm(folder, 4000)
+
+            def release(_stop):
+                job = jobs.get_nowait()
+                self.assertEqual(job.path, path)
+                self.assertIsNone(job.released_at)
+                self.assertTrue(path.is_file())
+
+            reader.wait_release.side_effect = release
+            with patch("pipeline.audio.start_recording", return_value=process), \
+                    patch("pipeline.audio.stop_recording", return_value=0) as finish, \
+                    patch("pipeline.time") as clock:
+                clock.time.side_effect = time.time
+                clock.monotonic.side_effect = [100.0, 105.0]
+                self.controller._queue_recording(path, reader, None, None, jobs, stop)
+        finish.assert_called_once_with(process, 0)
+        reader.wait_release.assert_called_once_with(stop)
 
     def test_system1_voice_result_is_stale_even_if_buttons_return_to_same_page(self):
         started, finish = threading.Event(), threading.Event()
@@ -268,26 +315,51 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.controller.run_text_command("5쪽으로").message, STALE_MESSAGE)
         self.keyboard.send_command.assert_not_called()
 
-    def test_silent_kernel_stats_and_silent_pcm_skip_stt(self):
-        silent_stats = MicStreamStats(8, 8000, 25, 0, 0, 95, 0, 16000)
+    def test_kernel_zero_active_windows_still_sends_cropped_pcm_to_stt(self):
+        stats = MicStreamStats(8, 16000, 50, 0, 0, 95, 0, 16000)
+        self.recognizer.recognize.return_value = ""
         with TemporaryDirectory() as folder:
-            for microphone, level in ((silent_stats, 4000), (None, 0)):
-                path = self.write_pcm(folder, level)
-                self.controller._process_voice(self.voice_job(path, microphone),
-                                               threading.Event())
-                self.assertIn("skipped", self.controller.snapshot()["last_stt"])
-        self.assertEqual(self.controller.snapshot()["mic_stats"]["capture_seq"], 8)
+            path = Path(folder) / "quiet-voice.pcm"
+            path.write_bytes(b"\0\0" * 4800 + struct.pack("<hh", 180, -180) * 1600 + b"\0\0" * 8000)
+            self.controller._process_voice(self.voice_job(path, stats), threading.Event())
+        self.recognizer.recognize.assert_called_once()
+        self.assertEqual(len(self.recognizer.recognize.call_args.args[0]), 7200)
+        snapshot = self.controller.snapshot()
+        self.assertEqual(snapshot["mic_stats"]["active_windows"], 0)
+        self.assertEqual(snapshot["last_stt"]["vad_method"], "energy_fallback")
+        self.assertEqual(snapshot["last_stt"]["speech_ms"], 200)
+        self.assertEqual(snapshot["last_stt"]["cropped_ms"], 450)
+        self.assertEqual(snapshot["last_stt"]["total_ms"], 1000)
+        self.assertIn("latency_ms", snapshot["last_stt"])
+
+    def test_supported_kernel_with_zero_pcm_frames_blocks_vad(self):
+        stats = MicStreamStats(8, 0, 0, 0, 0, 0, 0, 16000)
+        with TemporaryDirectory() as folder, patch.object(self.controller.speech_detector, "detect") as detect:
+            self.controller._process_voice(self.voice_job(self.write_pcm(folder, 4000), stats), threading.Event())
+        detect.assert_not_called()
         self.recognizer.recognize.assert_not_called()
-        self.engine.decide.assert_not_called()
+        snapshot = self.controller.snapshot()
+        self.assertEqual(snapshot["mic_stats"]["pcm_frames"], 0)
+        self.assertIn("PCM 프레임", snapshot["last_stt"]["skipped"])
+
+    def test_silent_pcm_skip_includes_vad_summary(self):
+        with TemporaryDirectory() as folder:
+            self.controller._process_voice(self.voice_job(self.write_pcm(folder, 0)), threading.Event())
+        self.recognizer.recognize.assert_not_called()
+        stt = self.controller.snapshot()["last_stt"]
+        self.assertIn("발화를", stt["skipped"])
+        self.assertEqual((stt["vad_method"], stt["speech_ms"], stt["total_ms"]), ("energy_fallback", 0, 500))
 
     def test_clipping_reports_warning_and_retains_usable_speech(self):
         self.recognizer.recognize.return_value = ""
-        stats = MicStreamStats(9, 8000, 25, 20, 4, 32768, 50, 16000)
+        stats = MicStreamStats(9, 8000, 25, 20, 4, 32768, 50, 16000, 17)
         with TemporaryDirectory() as folder:
             job = self.voice_job(self.write_pcm(folder, 4000), stats)
             self.controller._process_voice(job, threading.Event())
         self.assertTrue(any("포화" in ev["data"].get("message", "") for ev in self.events))
         self.recognizer.recognize.assert_called_once()
+        mic = self.controller.snapshot()["mic_stats"]
+        self.assertEqual((mic["max_run_windows"], mic["max_run_ms"]), (17, 340))
 
     def test_manual_timer_works_without_drivers_and_unsubscribes(self):
         with patch("modules.alsa_meter.sys.platform", "win32"):
@@ -309,5 +381,5 @@ class PipelineTests(unittest.TestCase):
     @staticmethod
     def write_pcm(folder, level):
         path = Path(folder) / "utterance.pcm"
-        path.write_bytes(struct.pack("<h", level) * 8000)
+        path.write_bytes(struct.pack("<hh", level, -level) * 4000)
         return path

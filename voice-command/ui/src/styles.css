@@ -52,7 +52,7 @@ html {
 
 .readiness {
   display: grid;
-  grid-template-columns: 1fr 1.2fr 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1.2fr 1fr 1fr 1.2fr 1fr;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -160,7 +160,7 @@ html {
   border-radius: 8px;
   padding: 8px 10px;
 }
-.metrics span { font-size: 11px; color: var(--muted); }
+.metrics > div > span:first-child { font-size: 11px; color: var(--muted); }
 .metrics strong { font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .calibration-log {
   max-height: 170px;
@@ -217,7 +217,7 @@ html {
 
 @media (max-width: 960px) {
   .top-inner, .dashboard { width: min(100% - 38px, 1296px); }
-  .readiness { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .readiness { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .readiness li { padding: 9px 10px; }
   .workspace { gap: 15px; }
   .stages { gap: 16px; }

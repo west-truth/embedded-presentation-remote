@@ -14,7 +14,7 @@ import threading
 import time
 from urllib.parse import unquote, urlsplit
 
-from modules import audio, config, gpio, mic_calibrate
+from modules import audio, config, gpio, mic_calibrate, vad
 from pipeline import ButtonUnavailable
 
 LOG = logging.getLogger(__name__)
@@ -69,6 +69,7 @@ class VoiceCommandServer(ThreadingHTTPServer):
             calibration = {"status": self.calibration_status, "logs": list(self.calibration_log),
                            "result": deepcopy(self.calibration_result)}
         return {**self.controller.snapshot(), **self.public_config(), "stt_model_ready": model_ready,
+                "vad_model_ready": vad.find_vad_model() is not None,
                 "calibration": calibration, "platform": platform.system()}
 
     def ensure_accepting(self):

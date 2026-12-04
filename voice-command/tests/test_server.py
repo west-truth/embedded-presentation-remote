@@ -106,6 +106,15 @@ class ServerTests(unittest.TestCase):
         self.assertTrue(set(range(1, 16)) <= by_id.keys())
         self.assertEqual(by_id[9]["kind"], "system2")
 
+    def test_state_reports_silero_model_file_availability(self):
+        project = self.home / "voice-command"
+        model = project / "model" / "silero_vad.onnx"
+        model.parent.mkdir(parents=True)
+        with patch("modules.vad.PROJECT_DIR", project):
+            self.assertFalse(self.get_json("/api/state")["vad_model_ready"])
+            model.touch()
+            self.assertTrue(self.get_json("/api/state")["vad_model_ready"])
+
     def test_config_persists_settings_and_never_exposes_key(self):
         key = "AIza-fake-value-1234"
         model = self.home / "model"
@@ -177,7 +186,7 @@ class ServerTests(unittest.TestCase):
         def calibrate(device, progress, cancel):
             progress("지금 한 문장을 말해 주세요.")
             release.wait(timeout=2)
-            return mic_calibrate.CalibrationResult(True, "보정 완료", 1.5, -6.1, 9664)
+            return mic_calibrate.CalibrationResult(True, "보정 완료", 1.5, -6.1, 9664, True)
 
         with patch("server.mic_calibrate.run_calibration", side_effect=calibrate):
             response = self.stream()
@@ -189,6 +198,7 @@ class ServerTests(unittest.TestCase):
             release.set()
             completed = self.next_event(response, "calibration", lambda data: data["status"] == "success")
         self.assertEqual(completed["data"]["result"]["energy_threshold"], 9664)
+        self.assertTrue(completed["data"]["result"]["threshold_applied"])
         measured = self.get_json("/api/state")["calibration"]
         self.assertEqual(measured["result"]["peak_dbfs"], -6.1)
         self.assertEqual(len(measured["logs"]), 1)

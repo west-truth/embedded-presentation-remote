@@ -13,7 +13,7 @@
  	u64 formats;			/* format bitmasks (all or'ed) */
  	unsigned int num_formats;		/* number of supported audio formats (list) */
  	struct list_head fmt_list;	/* format list */
-@@ -199,6 +205,22 @@
+@@ -199,6 +205,25 @@
  	bool trigger_tstamp_pending_update; /* trigger timestamp being updated from initial estimate */
  	bool lowlatency_playback;	/* low-latency playback mode */
  	struct media_ctl *media_ctl;
@@ -23,6 +23,8 @@
 +	unsigned int stream_frames;
 +	unsigned int total_windows;
 +	unsigned int active_windows;
++	unsigned int cur_run_windows;
++	unsigned int max_run_windows;
 +	unsigned int clip_windows;
 +	unsigned int stream_peak;
 +	unsigned int stream_clipped;
@@ -32,13 +34,14 @@
 +	/* 20 ms energy window accumulator across USB packets. */
 +	unsigned int win_frames;
 +	u64 win_sq[2];
++	s64 win_sum[2];
 +	bool win_clipped;
  };
  
  struct snd_usb_stream {
 --- a/sound/usb/stream.c
 +++ b/sound/usb/stream.c
-@@ -72,6 +72,129 @@
+@@ -72,6 +72,130 @@
  	}
  }
  
@@ -54,7 +57,7 @@
 +static int mic_stream_info(struct snd_kcontrol *ctl, struct snd_ctl_elem_info *info)
 +{
 +	info->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
-+	info->count = 8;
++	info->count = 9;
 +	info->value.integer.min = 0;
 +	info->value.integer.max = INT_MAX;
 +	return 0;
@@ -98,6 +101,7 @@
 +	result[5] = subs->stream_peak;
 +	result[6] = subs->stream_clipped;
 +	result[7] = subs->stream_rate;
++	result[8] = subs->max_run_windows;
 +	spin_unlock_irqrestore(&subs->lock, flags);
 +	return 0;
 +}
@@ -168,7 +172,7 @@
  /*
   * initialize the substream instance.
   */
-@@ -114,6 +237,14 @@
+@@ -114,6 +238,14 @@
  	}
  
  	snd_usb_preallocate_buffer(subs);
@@ -193,7 +197,7 @@
  #include <linux/ratelimit.h>
  #include <linux/usb.h>
  #include <linux/usb/audio.h>
-@@ -1311,6 +1312,99 @@
+@@ -1311,6 +1312,120 @@
  	return 0;
  }
  
@@ -215,6 +219,8 @@
 +	subs->stream_frames = 0;
 +	subs->total_windows = 0;
 +	subs->active_windows = 0;
++	subs->cur_run_windows = 0;
++	subs->max_run_windows = 0;
 +	subs->clip_windows = 0;
 +	subs->stream_peak = 0;
 +	subs->stream_clipped = 0;
@@ -223,6 +229,8 @@
 +	subs->win_frames = 0;
 +	subs->win_sq[0] = 0;
 +	subs->win_sq[1] = 0;
++	subs->win_sum[0] = 0;
++	subs->win_sum[1] = 0;
 +	subs->win_clipped = false;
 +
 +	subs->mic_peak = 0;
@@ -237,19 +245,19 @@
 +			       const u8 *data, unsigned int bytes)
 +{
 +	unsigned int channels = runtime->channels;
-+	unsigned int frames, window_target, legacy_limit;
-+	unsigned int i, ch;
-+	u64 max_sq;
++	unsigned int frames, legacy_limit, ch;
 +
 +	if (!mic_format_supported(runtime))
 +		return;
 +
-+	frames = bytes / (channels * sizeof(s16));
-+	window_target = runtime->rate / 50U;
++	/* Mono and stereo S16 frames occupy 2 and 4 bytes, respectively. */
++	frames = bytes >> channels;
 +	legacy_limit = 5U * runtime->rate * channels;
 +	subs->stream_frames += frames;
 +
-+	for (i = 0; i < frames; i++) {
++	while (frames--) {
++		u64 n, max_ac = 0;
++
 +		for (ch = 0; ch < channels; ch++) {
 +			s16 sample = (s16)get_unaligned_le16(data);
 +			unsigned int mag = (unsigned int)abs((int)sample);
@@ -270,22 +278,39 @@
 +				subs->win_clipped = true;
 +			}
 +			subs->win_sq[ch] += (u64)mag * mag;
++			subs->win_sum[ch] += sample;
 +		}
 +
 +		subs->win_frames++;
-+		if (subs->win_frames < window_target)
++		/* Complete the window when one more frame would exceed 20 ms. */
++		if ((subs->win_frames + 1) * 50U <= runtime->rate)
 +			continue;
 +
-+		max_sq = max(subs->win_sq[0], subs->win_sq[1]);
++		/* N * sum(x^2) - sum(x)^2 is N^2 times the AC variance. */
++		n = subs->win_frames;
++		for (ch = 0; ch < channels; ch++) {
++			s64 sum = subs->win_sum[ch];
++			u64 ac = n * subs->win_sq[ch] - (u64)(sum * sum);
++
++			max_ac = max(max_ac, ac);
++		}
 +		subs->total_windows++;
-+		if (max_sq >= (u64)window_target * subs->energy_threshold)
++		if (max_ac >= n * n * (u64)subs->energy_threshold) {
 +			subs->active_windows++;
++			subs->cur_run_windows++;
++			if (subs->cur_run_windows > subs->max_run_windows)
++				subs->max_run_windows = subs->cur_run_windows;
++		} else {
++			subs->cur_run_windows = 0;
++		}
 +		if (subs->win_clipped)
 +			subs->clip_windows++;
 +
 +		subs->win_frames = 0;
 +		subs->win_sq[0] = 0;
 +		subs->win_sq[1] = 0;
++		subs->win_sum[0] = 0;
++		subs->win_sum[1] = 0;
 +		subs->win_clipped = false;
 +	}
 +}
@@ -293,7 +318,7 @@
  /* Since a URB can handle only a single linear buffer, we must use double
   * buffering when the data to be transferred overflows the buffer boundary.
   * To avoid inconsistencies when updating hwptr_done, we use double buffering
-@@ -1367,6 +1461,8 @@
+@@ -1367,6 +1482,8 @@
  		}
  		/* update the current pointer */
  		scoped_guard(spinlock_irqsave, &subs->lock) {
@@ -302,7 +327,7 @@
  			oldptr = subs->hwptr_done;
  			subs->hwptr_done += bytes;
  			if (subs->hwptr_done >= subs->buffer_bytes)
-@@ -1773,6 +1869,7 @@
+@@ -1773,6 +1890,7 @@
  
  	switch (cmd) {
  	case SNDRV_PCM_TRIGGER_START:

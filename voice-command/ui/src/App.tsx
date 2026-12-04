@@ -20,6 +20,22 @@ function selectedTool(id: number | undefined, name: string | undefined) {
   return id ? `[#${id}] ${name}` : name === 'none' ? '실행할 명령 없음' : '';
 }
 
+function micDetail(mic: NonNullable<DashboardState['mic_stats']>) {
+  return `피크 ${mic.peak_percent}% · AC 활성 ${mic.active_windows}/${mic.total_windows}창 (최장 ${mic.max_run_ms}ms)`;
+}
+
+function sttDetail(stt: NonNullable<DashboardState['last_stt']>) {
+  const timing: string[] = [];
+  if (stt.vad_method && stt.speech_ms != null) {
+    const method = stt.vad_method === 'silero_vad' ? 'Silero' : '에너지';
+    const crop = stt.cropped_ms != null ? ` → 크롭 ${stt.cropped_ms}ms` : '';
+    const total = stt.cropped_ms == null && stt.total_ms != null ? ` / 전체 ${stt.total_ms}ms` : '';
+    timing.push(`VAD(${method}) ${stt.speech_ms}ms${crop}${total}`);
+  }
+  if (stt.latency_ms != null) timing.push(`받아쓰기 ${stt.latency_ms}ms`);
+  return timing.join(' · ');
+}
+
 function Stage({ index, title, tech, icon, value, detail }: {
   index: number; title: string; tech: string; icon: 'microphone' | 'arrowsUpDown' | 'search' | 'wrench';
   value?: string; detail?: string;
@@ -63,10 +79,10 @@ function Pipeline({ state, tools, connected, pending, perform }: {
       <div className="stages" aria-label="명령 처리 흐름">
         <Stage index={1} icon="microphone" title="Input" tech="버튼 · USB 20ms"
           value={input ? `${sources[input.source] ?? input.source} · ${inputText}` : undefined}
-          detail={mic ? `피크 ${mic.peak_percent}% · 발화 ${mic.active_windows}/${mic.total_windows} 구간` : undefined} />
+          detail={mic ? micDetail(mic) : undefined} />
         <Stage index={2} icon="arrowsUpDown" title="STT" tech="Sherpa-ONNX"
           value={stt?.text || stt?.skipped}
-          detail={stt?.latency_ms != null ? `받아쓰기 ${stt.latency_ms} ms` : undefined} />
+          detail={stt ? sttDetail(stt) : undefined} />
         <Stage index={3} icon="search" title="Decision" tech="System 1 · Gemini Decision"
           value={decision?.error || selectedTool(decision?.tool_id, decision?.tool_name)}
           detail={decision?.latency_ms != null ?
@@ -121,10 +137,11 @@ function logText(event: RemoteEvent) {
       event.data.text ?? event.data.tool_name ??
       ({ recording: '녹음 중', recorded: '녹음 완료', discarded: '녹음 건너뜀' }[event.data.status ?? ''] ?? '')]
       .filter(Boolean).join(' · ');
-    case 'stt': return event.data.text || event.data.skipped || '인식된 음성 없음';
+    case 'stt': return [event.data.text || event.data.skipped || '인식된 음성 없음', sttDetail(event.data)]
+      .filter(Boolean).join(' · ');
     case 'decision': return event.data.error || selectedTool(event.data.tool_id, event.data.tool_name);
     case 'tool': return `${event.data.tool_name} · ${event.data.message}`;
-    case 'mic_stats': return `피크 ${event.data.peak_percent}% · 발화 ${event.data.active_windows}구간`;
+    case 'mic_stats': return micDetail(event.data);
     case 'warning': return event.data.message;
     case 'running': return event.data.running ? '리모컨 시작' : '리모컨 중지';
     case 'drivers': return 'GPIO 및 USB 마이크 드라이버 확인';
@@ -167,6 +184,7 @@ function Readiness({ state, loaded }: { state: DashboardState; loaded: boolean }
     { label: 'USB 마이크 드라이버', ok: state.driver_status.mic_stream_stats, waiting: '미연결' },
     { label: 'Gemini API 키', ok: state.api_key_configured, waiting: '미설정' },
     { label: 'STT 모델', ok: state.stt_model_ready, waiting: '모델 없음' },
+    { label: 'Silero VAD 모델', ok: state.vad_model_ready, waiting: '에너지 감지' },
     { label: 'MuPDF 창', ok: state.current_page != null, waiting: '미연결' },
   ];
   return <ul className="readiness" aria-label="시스템 준비 상태">

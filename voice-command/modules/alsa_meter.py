@@ -19,6 +19,7 @@ class MicStreamStats:
     stream_peak: int
     stream_clipped: int
     stream_rate: int
+    max_run_windows: int = 0
 
     @property
     def supported(self):
@@ -27,6 +28,10 @@ class MicStreamStats:
     @property
     def peak_percent(self):
         return 100 * self.stream_peak / 32768
+
+    @property
+    def max_run_ms(self):
+        return self.max_run_windows * 20
 
 
 def parse_alsa_target(alsa_device):

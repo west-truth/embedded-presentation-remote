@@ -20,6 +20,7 @@ from modules.gesture import GestureReader
 from modules.keyboard import VirtualKeyboard
 from modules.presentation import Presentation
 from modules.timer_core import PresentationTimer, TimerLedController
+from modules.vad import SpeechDetector
 from tools import ToolContext, ToolOutcome, ToolRegistry, ToolRequest
 from tools.slide_search import FlashSlideSelector
 
@@ -46,7 +47,7 @@ class VoiceJob:
     nav_seq: int
     presentation_state: dict
     timer_revision: int
-    released_at: float
+    released_at: float | None
     stats: MicStreamStats | None = None
 
 
@@ -67,6 +68,7 @@ class VoiceCommandController:
         self.recognizer = recognizer if recognizer is not None else audio.SpeechRecognizer(
             self.settings.model_dir, self.settings.stt_threads
         )
+        self.speech_detector = SpeechDetector()
         self.decision = decision_engine if decision_engine is not None else GeminiDecisionEngine(self.registry)
         self.slide_selector = slide_selector if slide_selector is not None else FlashSlideSelector()
 
@@ -396,10 +398,12 @@ class VoiceCommandController:
         nav_seq, state, revision = self._command_state()
         self.publish("input", {"source": "voice", "status": "recording"})
         queued = False
+        wait_for_release = False
         try:
             result = self._record(path, reader, led, meter, stop_event)
             if result is not None:
                 released_at, stats = result
+                wait_for_release = released_at is None
                 jobs.put_nowait(VoiceJob(path, nav_seq, state, revision, released_at, stats))
                 queued = True
         except Full:
@@ -410,6 +414,8 @@ class VoiceCommandController:
             if not queued:
                 path.unlink(missing_ok=True)
                 self.publish("input", {"source": "voice", "status": "discarded"})
+            if wait_for_release:
+                reader.wait_release(stop_event)
 
     def _record(self, path, reader, led, meter, stop_event):
         before = meter.read_stats() if meter else None
@@ -429,7 +435,7 @@ class VoiceCommandController:
                 if not ready and path.exists() and path.stat().st_size:
                     ready = True
                     self._recording_light(led, True)
-                if (not ready and elapsed >= .6) or elapsed >= audio.MAX_RECORDING_SECONDS + .6:
+                if (not ready and elapsed >= .6) or elapsed >= audio.MAX_RECORDING_SECONDS:
                     break
         finally:
             self._recording_light(led, False)
@@ -438,16 +444,15 @@ class VoiceCommandController:
 
         if stop_event.is_set():
             return None
-        if released_at is None:
-            self.publish("warning", {"message": "녹음 시간 초과" if ready else "마이크 입력 없음"})
-            reader.wait_release(stop_event)
-            return None
+        ready = path.exists() and path.stat().st_size > 0
         if status or not ready:
             self.publish("warning", {"message": f"녹음 오류 {status}" if status else "마이크 입력 없음"})
+            if released_at is None:
+                reader.wait_release(stop_event)
             return None
-        stats = meter.read_stats() if before is not None else None
-        if stats is not None and stats.capture_seq == before.capture_seq:
-            stats = None  # 이전 PTT의 통계라면 PCM 무음 검사만 사용한다.
+        stats = meter.read_stats() if meter else None
+        if stats is not None and before is not None and stats.capture_seq == before.capture_seq:
+            stats = None  # 이전 PTT의 통계는 이번 녹음에서 사용하지 않는다.
         return released_at, stats
 
     def _recording_light(self, led, active):
@@ -475,16 +480,16 @@ class VoiceCommandController:
         self.publish("input", {"source": "voice", "status": "recorded"})
         stats = job.stats
         if stats is not None:
-            self.publish("mic_stats", {**asdict(stats), "peak_percent": round(stats.peak_percent, 1)})
-            if stats.supported:
-                if stats.pcm_frames == 0 or stats.active_windows == 0:
-                    self.publish("stt", {"text": "", "skipped": "커널에서 발화 구간을 감지하지 못했습니다."})
-                    return
-                if stats.clip_windows >= 3:
-                    self.publish("warning", {"message": f"마이크 입력 포화 · {stats.clip_windows}/{stats.total_windows} 구간"})
+            self.publish("mic_stats", {**asdict(stats), "max_run_ms": stats.max_run_ms,
+                                       "peak_percent": round(stats.peak_percent, 1)})
+            if stats.clip_windows >= 3:
+                self.publish("warning", {"message": f"마이크 입력 포화 · {stats.clip_windows}/{stats.total_windows}창"})
+            if stats.supported and stats.pcm_frames == 0:
+                self.publish("stt", {"text": "", "skipped": "커널에서 PCM 프레임을 받지 못했습니다."})
+                return
         samples = audio.read_samples(job.path)
         if samples is None:
-            self.publish("stt", {"text": "", "skipped": "녹음이 짧거나 입력이 너무 작습니다."})
+            self.publish("stt", {"text": "", "skipped": "녹음이 너무 짧거나 전체가 포화되었습니다."})
             return
 
         with self.keyboard_lock:
@@ -494,9 +499,17 @@ class VoiceCommandController:
             message = STALE_MESSAGE if page_changed else "명령 처리 생략 · 녹음 이후 타이머 상태가 바뀌었습니다."
             return self._report_tool("none", "voice", ToolOutcome(False, message), job.released_at)
 
+        detection = self.speech_detector.detect(samples)
+        vad_summary = {"vad_method": detection.method, "speech_ms": detection.speech_ms,
+                       "total_ms": detection.total_ms}
+        if detection.samples is None:
+            self.publish("stt", {"text": "", "skipped": detection.skip_reason, **vad_summary})
+            return
+
         started = time.monotonic()
-        text = self.recognizer.recognize(samples).strip()
-        self.publish("stt", {"text": text, "latency_ms": round((time.monotonic() - started) * 1000)})
+        text = self.recognizer.recognize(detection.samples).strip()
+        self.publish("stt", {"text": text, "latency_ms": round((time.monotonic() - started) * 1000),
+                             "cropped_ms": detection.cropped_ms, **vad_summary})
         if text:
             self._decide_and_run(text, job.presentation_state, job.nav_seq, job.timer_revision,
                                  stop_event, "voice", job.released_at)

@@ -107,10 +107,18 @@ export function SettingsPanel({ state, pending, perform }: PanelProps) {
 
 export function CalibrationPanel({ state, pending, perform }: PanelProps) {
   const { status, logs, result } = state.calibration;
-  const statusLabel = { idle: '대기', running: '측정 중', success: '완료', error: '오류' }[status];
+  const thresholdApplied = result?.threshold_applied;
+  const statuses = {
+    idle: { label: '대기', variant: 'neutral' },
+    running: { label: '측정 중', variant: 'info' },
+    success: { label: thresholdApplied ? '완료' : '게인 보정 완료',
+               variant: thresholdApplied ? 'success' : 'warning' },
+    error: { label: '오류', variant: 'error' },
+  } as const;
+  const { label, variant } = statuses[status];
   return (
     <Section title="마이크 5초 자동 보정" icon="microphone"
-      action={<Badge label={statusLabel} variant={status === 'error' ? 'error' : status === 'success' ? 'success' : status === 'running' ? 'info' : 'neutral'} />}>
+      action={<Badge label={label} variant={variant} />}>
       <p className="muted">첫 1초 동안 조용히 기다리고, 안내가 나오면 평소 거리에서 한 문장을 말하세요.</p>
       <div className="button-row">
         <Button label="마이크 보정 시작" isDisabled={state.running}
@@ -120,7 +128,11 @@ export function CalibrationPanel({ state, pending, perform }: PanelProps) {
       <div className="metrics">
         <div><span>게인</span><strong>{result?.gain_db != null ? `${result.gain_db.toFixed(2)} dB` : '—'}</strong></div>
         <div><span>발화 피크</span><strong>{result?.peak_dbfs != null ? `${result.peak_dbfs.toFixed(1)} dBFS` : '—'}</strong></div>
-        <div><span>커널 임계치</span><strong>{result?.energy_threshold?.toLocaleString('ko-KR') ?? '—'}</strong></div>
+        <div><span>커널 임계치</span>
+          <strong>{result?.energy_threshold?.toLocaleString('ko-KR') ?? '—'}</strong>
+          {result?.ok && <Badge label={thresholdApplied ? '적용됨' : '적용 실패'}
+            variant={thresholdApplied ? 'success' : 'warning'} />}
+        </div>
       </div>
       {(logs.length > 0 || result) && <div className="calibration-log" aria-live="polite">
         {logs.map((message, index) => <p key={index}>{message}</p>)}

@@ -63,6 +63,16 @@ class ConfigAndAudioTests(unittest.TestCase):
             with self.assertLogs("modules.audio", level="WARNING"):
                 self.assertIsNone(audio.read_samples(path))
 
+    def test_quiet_pcm_survives_read_and_dc_is_removed(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "quiet.pcm"
+            path.write_bytes(np.tile(np.array([90, 110], dtype="<i2"), 1000).tobytes())
+            samples = audio.read_samples(path)
+            self.assertEqual(samples.dtype, np.float32)
+            np.testing.assert_array_equal(samples, np.tile([-10, 10], 1000) / 32768)
+            path.write_bytes(path.read_bytes()[:-2])
+            self.assertIsNone(audio.read_samples(path))
+
 
 class CandidatesTests(unittest.TestCase):
     def test_pages_and_stt_spelling(self):
@@ -130,6 +140,21 @@ class TimerTests(unittest.TestCase):
         output.close.assert_called_once()
 
 
+def kernel_window_stats(windows, threshold):
+    """Reference for the integer comparison and consecutive-window counters."""
+    active = current = longest = 0
+    for window in windows:
+        n = len(window)
+        ac = max(n * sum(x * x for x in channel) - sum(channel) ** 2 for channel in zip(*window))
+        if ac >= n * n * threshold:
+            active += 1
+            current += 1
+            longest = max(longest, current)
+        else:
+            current = 0
+    return active, longest
+
+
 class DriverTests(unittest.TestCase):
     def test_gpio_output_uses_existing_ioctl_and_readback(self):
         ioctl = Mock()
@@ -157,14 +182,31 @@ class DriverTests(unittest.TestCase):
             stats = meter.read_stats()
             self.assertTrue(stats.supported)
             self.assertEqual(stats.active_windows, 20)
+            self.assertEqual((stats.max_run_windows, stats.max_run_ms), (0, 0))
+            command.return_value = output + ",11"
+            updated = meter.read_stats()
+            self.assertEqual((updated.max_run_windows, updated.max_run_ms), (11, 220))
+            self.assertEqual(vars(stats), {**vars(updated), "max_run_windows": 0})
             self.assertTrue(meter.supports("Mic Check Stats"))
             self.assertIn("iface=PCM,name=Mic Check Stats,device=2", command.call_args.args[0])
+
+    def test_kernel_ac_variance_at_96khz_and_longest_active_run(self):
+        # Stereo at 96 kHz, with all speech energy in the right channel.
+        n = 1920
+        dc = [(100, 16384)] * n
+        just_below = [(100, 16384 + 7), (100, 16384 - 7)] * (n // 2)
+        at_threshold = [(100, 16384 + 8), (100, 16384 - 8)] * (n // 2)
+        full_swing = [(100, -32768), (100, 32767)] * (n // 2)
+        self.assertEqual(kernel_window_stats([dc, just_below], 64), (0, 0))
+        windows = [at_threshold, full_swing, dc, at_threshold, at_threshold, full_swing, just_below, at_threshold]
+        self.assertEqual(kernel_window_stats(windows, 64), (6, 3))
+        self.assertLess(n * sum(right * right for _, right in full_swing), 1 << 64)
 
 
 class MicCalibrationTests(unittest.TestCase):
     def test_pcm_20ms_analysis(self):
         quiet = np.full(mic_calibrate.RATE, 16, dtype="<i2")
-        speech = np.full(mic_calibrate.RATE, 16384, dtype="<i2")
+        speech = np.tile(np.array([16384, -16384], dtype="<i2"), mic_calibrate.RATE // 2)
         levels = mic_calibrate.analyze_pcm(quiet.tobytes() + speech.tobytes())
         self.assertAlmostEqual(levels.peak_dbfs, -6.02, places=2)
         self.assertEqual(levels.speech_seconds, 1)
@@ -173,8 +215,34 @@ class MicCalibrationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mic_calibrate.analyze_pcm(b"")
 
+    def test_constant_pcm_is_not_speech(self):
+        for level in (100, 16384):
+            with self.subTest(level=level):
+                pcm = np.full(2 * mic_calibrate.RATE, level, dtype="<i2").tobytes()
+                levels = mic_calibrate.analyze_pcm(pcm)
+                self.assertEqual(levels.speech_seconds, 0)
+                self.assertIsNone(levels.peak_dbfs)
+
+    def test_background_warning_checks_relative_and_absolute_noise(self):
+        rate, frame = mic_calibrate.RATE, mic_calibrate.FRAME_SAMPLES
+        pcm = np.tile(np.array([10, -10], dtype="<i2"), 5 * rate // 2)
+        pcm[:8 * frame:2] = 30
+        pcm[1:8 * frame:2] = -30
+        self.assertFalse(mic_calibrate.analyze_pcm(pcm.tobytes()).noise_unstable)
+        pcm[:8 * frame:2] = 1000
+        pcm[1:8 * frame:2] = -1000
+        pcm[rate::2] = 16384
+        pcm[rate + 1::2] = -16384
+        meter = Mock()
+        meter.control.return_value = f": values=16384,0,{5 * rate}"
+        logs = []
+        with patch("modules.mic_calibrate.capture_pcm", return_value=pcm.tobytes()):
+            levels = mic_calibrate.measure(meter, "hw:USB,0", logs.append)
+        self.assertTrue(levels.noise_unstable)
+        self.assertTrue(any("배경 소음이 불안정" in log for log in logs))
+
     def test_progress_callback_and_energy_threshold(self):
-        meter = Mock(card="USB", device=0)
+        meter = Mock(card="USB", device=0, set_energy_threshold=Mock(return_value=True))
         meter.mixer.return_value = ": values=0"
         levels = mic_calibrate.SpeechLevels(-60, 1, -6, 0, -6)
         logs = []
@@ -182,9 +250,28 @@ class MicCalibrationTests(unittest.TestCase):
                 patch("modules.mic_calibrate.AlsaStreamMeter", return_value=meter), \
                 patch("modules.mic_calibrate.gain_db", return_value=0.0), \
                 patch("modules.mic_calibrate.measure", return_value=levels):
-            self.assertTrue(mic_calibrate.calibrate(progress=logs.append))
+            result = mic_calibrate.run_calibration(progress=logs.append)
+        self.assertTrue(result.ok)
+        self.assertTrue(result.threshold_applied)
+        self.assertGreater(result.energy_threshold, 0)
         self.assertTrue(any("보정 완료" in line for line in logs))
         meter.set_energy_threshold.assert_called_once()
+
+    def test_failed_threshold_write_is_reported_as_gain_only(self):
+        meter = Mock(card="USB", device=0, set_energy_threshold=Mock(return_value=False))
+        meter.mixer.return_value = ": values=0"
+        levels = mic_calibrate.SpeechLevels(-60, 1, -6, 0, -6)
+        logs = []
+        with patch("modules.mic_calibrate.sys.platform", "linux"), \
+                patch("modules.mic_calibrate.AlsaStreamMeter", return_value=meter), \
+                patch("modules.mic_calibrate.gain_db", return_value=0.0), \
+                patch("modules.mic_calibrate.measure", return_value=levels):
+            result = mic_calibrate.run_calibration(progress=logs.append)
+        self.assertTrue(result.ok)
+        self.assertFalse(result.threshold_applied)
+        self.assertIsNone(result.energy_threshold)
+        self.assertIn("게인 보정 완료 · 커널 임계치 적용 실패", result.message)
+        self.assertIn(result.message, logs)
 
     def test_failed_gain_adjustment_restores_original_setting(self):
         meter = Mock(card="USB", device=0)

@@ -37,6 +37,7 @@ export interface CalibrationResult {
   gain_db: number | null;
   peak_dbfs: number | null;
   energy_threshold: number | null;
+  threshold_applied: boolean;
 }
 
 interface Calibration {
@@ -50,6 +51,8 @@ interface MicStats {
   total_windows: number;
   clip_windows: number;
   peak_percent: number;
+  max_run_windows: number;
+  max_run_ms: number;
 }
 
 interface Input {
@@ -63,6 +66,10 @@ interface STT {
   text: string;
   latency_ms?: number;
   skipped?: string;
+  vad_method?: 'silero_vad' | 'energy_fallback';
+  speech_ms?: number;
+  cropped_ms?: number;
+  total_ms?: number;
 }
 
 interface Decision {
@@ -123,6 +130,7 @@ export type RemoteEvent = { [Name in EventName]: {
 export interface DashboardState extends Settings, Presentation {
   running: boolean;
   stt_model_ready: boolean;
+  vad_model_ready: boolean;
   timer: Timer;
   timer_led: TimerLed | null;
   driver_status: Drivers;
@@ -137,7 +145,7 @@ export interface DashboardState extends Settings, Presentation {
 }
 
 const initialState: DashboardState = {
-  running: false, stt_model_ready: false, pdf_path: null, model_dir: null,
+  running: false, stt_model_ready: false, vad_model_ready: false, pdf_path: null, model_dir: null,
   alsa_device: 'plughw:CARD=Device,DEV=0', timer_led_pin: 23, stt_threads: 2,
   api_key_configured: false, api_key_masked: null, pdf: null, window_id: null,
   current_page: null, page_count: 0, timer_led: null, platform: '',

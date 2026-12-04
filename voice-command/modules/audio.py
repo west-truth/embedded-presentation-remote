@@ -13,7 +13,6 @@ MAX_RECORDING_SECONDS = 5
 RECORDING_TAIL_SECONDS = 0.20
 MIN_RECORDING_SECONDS = 0.125
 SAMPLE_RATE = 16000
-MIN_RMS = 0.003
 LOG = logging.getLogger(__name__)
 
 ZIPFORMER_FILES = {
@@ -54,7 +53,7 @@ def stop_recording(process, tail_seconds=0):
 
 
 def read_samples(path):
-    """계측 컨트롤이 없는 마이크에서도 짧은 입력과 무음을 차단한다."""
+    """길이와 포화를 확인하고 DC를 제거한 16kHz float32 PCM을 반환한다."""
     import numpy as np
 
     pcm = Path(path).read_bytes()
@@ -67,9 +66,7 @@ def read_samples(path):
     if clipped == 1:
         return None
     samples = samples.astype(np.float32) / 32768
-    if np.sqrt(np.mean(samples ** 2)) < MIN_RMS:
-        return None
-    return samples
+    return samples - np.mean(samples)
 
 
 def find_model_dir(configured=None):
