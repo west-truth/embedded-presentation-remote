@@ -2,6 +2,7 @@
 from collections import deque
 from copy import deepcopy
 from dataclasses import asdict
+from errno import EBUSY
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
@@ -14,6 +15,7 @@ import time
 from urllib.parse import unquote, urlsplit
 
 from modules import audio, config, gpio, mic_calibrate
+from pipeline import ButtonUnavailable
 
 LOG = logging.getLogger(__name__)
 UI_DIST = config.PROJECT_DIR / "ui" / "dist"
@@ -106,7 +108,7 @@ class VoiceCommandServer(ThreadingHTTPServer):
             if not path or path.suffix.lower() != ".pdf" or not path.is_file():
                 raise APIError(422, "열 수 있는 PDF 파일 경로를 입력하세요.")
             if not self.controller.open_pdf(path):
-                raise APIError(422, "MuPDF 창을 연결하지 못했습니다. Pi의 X11 세션과 xdotool을 확인하세요.")
+                raise APIError(422, "PDF 페이지나 MuPDF 창을 확보하지 못했습니다. pdftotext, X11 세션과 xdotool을 확인하세요.")
             state = self.controller.presentation.snapshot()
             self.controller.publish("config", {"presentation": state})
             return {"ok": True, **state}
@@ -123,7 +125,10 @@ class VoiceCommandServer(ThreadingHTTPServer):
             self.ensure_accepting()
             if self.calibration_running():
                 raise APIError(409, "마이크 보정이 끝난 뒤 리모컨을 시작하세요.")
-            self.controller.start()
+            try:
+                self.controller.start()
+            except ButtonUnavailable as error:
+                raise APIError(409 if error.errno == EBUSY else 422, str(error)) from error
         return {"ok": True, "running": self.controller.running}
 
     def remote_stop(self, _values):
@@ -174,18 +179,22 @@ class VoiceCommandServer(ThreadingHTTPServer):
         pin = values.get("pin")
         if type(pin) is not int or pin not in (18, 23):
             raise ValueError("LED 점검 핀은 18 또는 23을 입력하세요.")
-        try:
-            led = gpio.GpioOutput(pin)
-        except OSError as error:
-            if not gpio.output_available():
-                raise APIError(422, "/dev/mygpio_output 드라이버를 사용할 수 없습니다.") from error
-            raise APIError(409, f"GPIO{pin}에 접근할 수 없습니다. 리모컨 상태와 장치 권한을 확인하세요.") from error
-        try:
-            led.write(True)
-            self.stopping.wait(2)
-            led.write(False)
-        finally:
-            led.close()
+        with self.control_lock:
+            self.ensure_accepting()
+            if self.controller.running:
+                raise APIError(409, "리모컨 중지 후 LED 점검을 실행하세요.")
+            try:
+                led = gpio.GpioOutput(pin)
+            except OSError as error:
+                if not gpio.output_available():
+                    raise APIError(422, "/dev/mygpio_output 드라이버를 사용할 수 없습니다.") from error
+                raise APIError(409, f"GPIO{pin}에 접근할 수 없습니다. 장치 권한을 확인하세요.") from error
+            try:
+                led.write(True)
+                self.stopping.wait(2)
+                led.write(False)
+            finally:
+                led.close()
         return {"ok": True, "message": f"GPIO{pin} LED 점검을 마쳤습니다."}
 
     def refresh_drivers(self, _values):

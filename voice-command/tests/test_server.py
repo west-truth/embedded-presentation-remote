@@ -1,7 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
+from errno import EBUSY
 import http.client
 import json
 import os
 from pathlib import Path
+from queue import Queue
 from tempfile import TemporaryDirectory
 import threading
 import unittest
@@ -99,8 +102,9 @@ class ServerTests(unittest.TestCase):
         self.assertIn("platform", state)
         self.assertIn("driver_status", state)
         tools = self.get_json("/api/tools")
-        self.assertEqual(len(tools), 15)
-        self.assertEqual(tools[8]["kind"], "system2")
+        by_id = {tool["id"]: tool for tool in tools}
+        self.assertTrue(set(range(1, 16)) <= by_id.keys())
+        self.assertEqual(by_id[9]["kind"], "system2")
 
     def test_config_persists_settings_and_never_exposes_key(self):
         key = "AIza-fake-value-1234"
@@ -190,10 +194,16 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(len(measured["logs"]), 1)
 
     def test_remote_lifecycle_checks_and_safe_led_fallback(self):
-        self.assertTrue(self.post("/api/remote/start", {})["running"])
-        self.post("/api/calibrate/start", {}, expected=409)
-        self.post("/api/config", {"stt_threads": 4}, expected=409)
-        self.assertFalse(self.post("/api/remote/stop", {})["running"])
+        edges = Queue()
+        edges.close = Mock()
+        with patch("pipeline.gpio.ButtonEvents", return_value=edges):
+            self.assertTrue(self.post("/api/remote/start", {})["running"])
+            self.post("/api/calibrate/start", {}, expected=409)
+            self.post("/api/config", {"stt_threads": 4}, expected=409)
+            body = self.post("/api/hardware/led-test", {"pin": 23}, expected=409)
+            self.assertEqual(body["message"], "리모컨 중지 후 LED 점검을 실행하세요.")
+            self.assertFalse(self.post("/api/remote/stop", {})["running"])
+        edges.close.assert_called_once()
         self.assertIn("gpio_output", self.post("/api/drivers/check", {}))
         self.post("/api/hardware/led-test", {"pin": 17}, expected=400)
         with patch("server.gpio.GpioOutput", side_effect=OSError), patch("server.gpio.output_available", return_value=False):
@@ -203,6 +213,55 @@ class ServerTests(unittest.TestCase):
             sleep.assert_called_once_with(2)
             self.assertEqual(output.return_value.write.call_args_list, [call(True), call(False)])
             output.return_value.close.assert_called_once()
+
+    def test_remote_start_reports_missing_or_busy_button_without_starting_workers(self):
+        for error, code in ((OSError("버튼 장치 없음"), 422), (OSError(EBUSY, "핀 점유 중"), 409)):
+            with self.subTest(code=code), patch("pipeline.gpio.ButtonEvents", side_effect=error):
+                body = self.post("/api/remote/start", {}, expected=code)
+                self.assertIn("GPIO17", body["message"])
+                self.assertIn(str(error), body["message"])
+                self.assertFalse(self.get_json("/api/state")["running"])
+                self.assertEqual(self.controller._threads, [])
+
+    def test_remote_start_waits_for_led_test_to_release_pin(self):
+        lit, release, start_requested, buttons_opened = (threading.Event() for _ in range(4))
+        order = []
+        edges = Queue()
+        edges.close = Mock()
+        led = Mock()
+        led.close.side_effect = lambda: order.append("led closed")
+
+        def wait_for_led(_seconds):
+            lit.set()
+            return release.wait(2)
+
+        def open_buttons(*_args):
+            order.append("buttons opened")
+            buttons_opened.set()
+            return edges
+
+        remote_start = self.server.remote_start
+
+        def start(values):
+            start_requested.set()
+            return remote_start(values)
+
+        with patch("server.gpio.GpioOutput", side_effect=lambda pin: led if pin == 23 else Mock()), \
+                patch("pipeline.gpio.ButtonEvents", side_effect=open_buttons), \
+                patch.object(self.server.stopping, "wait", side_effect=wait_for_led), \
+                patch.object(self.server, "remote_start", side_effect=start), ThreadPoolExecutor() as pool:
+            pulse = pool.submit(self.post, "/api/hardware/led-test", {"pin": 23})
+            try:
+                self.assertTrue(lit.wait(1))
+                remote = pool.submit(self.post, "/api/remote/start", {})
+                self.assertTrue(start_requested.wait(1))
+                self.assertFalse(buttons_opened.wait(.1))
+            finally:
+                release.set()
+            self.assertTrue(pulse.result(timeout=2)["ok"])
+            self.assertTrue(remote.result(timeout=2)["running"])
+            self.post("/api/remote/stop", {})
+        self.assertEqual(order, ["led closed", "buttons opened"])
 
     def test_pdf_open_uses_saved_file_and_focus_endpoint(self):
         pdf = self.home / "slides.pdf"

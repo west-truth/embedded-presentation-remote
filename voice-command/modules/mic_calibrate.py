@@ -11,6 +11,7 @@ from .alsa_meter import AlsaStreamMeter, CHECK_STATS, mixer_values
 from .config import DEFAULT_ALSA_DEVICE
 
 GAIN = "name=Mic Capture Volume"
+AGC = "Auto Gain Control"
 RATE = 48000
 CAPTURE_SECONDS = 5
 FRAME_SAMPLES = RATE // 50  # 20ms
@@ -155,10 +156,9 @@ def _calibrate(alsa_device, progress, cancel):
         raise OSError("커널 Mic Check Stats 컨트롤을 찾지 못했습니다.")
     device = alsa_device if meter.card == "default" else f"hw:{meter.card},{meter.device}"
     try:
-        meter.mixer("sset", "Auto Gain Control", "off")
-        progress("자동 증폭을 껐습니다.")
+        agc_states = set(re.findall(r"\[(on|off)\]", meter.mixer("sget", AGC)))
     except subprocess.CalledProcessError:
-        pass
+        agc_states = set()
 
     info = meter.mixer("cget", GAIN)
     start_setting = mixer_values(info)[0]
@@ -176,7 +176,11 @@ def _calibrate(alsa_device, progress, cancel):
     progress(f"시작 게인 {start_db:.2f} dB · 큰 말소리 목표 -9~-3 dBFS")
 
     changed = accepted = False
+    restore_agc = agc_states == {"on"}
     try:
+        if restore_agc:
+            meter.mixer("sset", AGC, "off")
+            progress("자동 증폭을 껐습니다.")
         for attempt in range(3):
             check_cancel(cancel)
             levels = measure(meter, device, progress, cancel)
@@ -220,8 +224,14 @@ def _calibrate(alsa_device, progress, cancel):
         progress(message)
         return CalibrationResult(False, message, start_db, levels.peak_dbfs)
     finally:
-        if changed and not accepted:
-            meter.mixer("cset", GAIN, str(start_setting))
-            if mixer_values(meter.mixer("cget", GAIN))[0] != start_setting:
-                raise ValueError("시작 마이크 게인을 복원하지 못했습니다.")
-            progress(f"시작 게인 {start_db:.2f} dB로 복원했습니다.")
+        if not accepted:
+            try:
+                if changed or restore_agc:
+                    meter.mixer("cset", GAIN, str(start_setting))
+                    if mixer_values(meter.mixer("cget", GAIN))[0] != start_setting:
+                        raise ValueError("시작 마이크 게인을 복원하지 못했습니다.")
+                    progress(f"시작 게인 {start_db:.2f} dB로 복원했습니다.")
+            finally:
+                if restore_agc:
+                    meter.mixer("sset", AGC, "on")
+                    progress("자동 증폭을 원래 상태로 복원했습니다.")

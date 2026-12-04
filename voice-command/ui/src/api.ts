@@ -210,8 +210,11 @@ export function useDashboard() {
   useEffect(() => {
     let active = true;
     const refreshQuietly = () => { void refresh().catch(() => {}); };
+    const refreshTools = () => {
+      void request<ToolSpec[]>('/api/tools').then((items) => { if (active) setTools(items); }).catch(() => {});
+    };
     const stream = new EventSource('/api/events');
-    stream.onopen = () => { setConnected(true); refreshQuietly(); };
+    stream.onopen = () => { setConnected(true); refreshQuietly(); refreshTools(); };
     stream.onerror = () => setConnected(false);
     const onEvent = (message: MessageEvent<string>) => {
       const event = JSON.parse(message.data) as RemoteEvent;
@@ -220,7 +223,7 @@ export function useDashboard() {
     };
     for (const name of eventNames) stream.addEventListener(name, onEvent);
     refreshQuietly();
-    void request<ToolSpec[]>('/api/tools').then((items) => { if (active) setTools(items); }).catch(() => {});
+    refreshTools();
     const timer = window.setInterval(refreshQuietly, 4500);
     return () => {
       active = false;

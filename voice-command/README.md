@@ -20,12 +20,15 @@ Pi의 X11 데스크톱에서 `mupdf-gl`, `xdotool`, `pdftotext`, `arecord`, `ami
 
 ```bash
 cd voice-command
-python3 -m pip install -r requirements.txt
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 bash download-model.sh
 python3 main.py
 ```
 
-가상 환경을 쓰는 경우 활성화한 뒤 같은 명령을 실행합니다. 서버는 기본적으로 `http://127.0.0.1:8765`에서 시작하고 브라우저를 엽니다. 빌드된 `ui/dist/`가 포함되어 있으므로 Pi에서는 Node.js가 필요 없습니다.
+Raspberry Pi OS Bookworm에서는 `externally-managed-environment` 오류를 피하도록 가상 환경 안에 의존성을 설치합니다. 새 터미널에서는 `source .venv/bin/activate`로 다시 활성화합니다. [Raspberry Pi OS Python 안내](https://www.raspberrypi.com/documentation/computers/os.html#use-python-on-a-raspberry-pi)
+
+서버는 기본적으로 `http://127.0.0.1:8765`에서 시작하고 브라우저를 엽니다. 빌드된 `ui/dist/`가 포함되어 있으므로 Pi에서는 Node.js가 필요 없습니다.
 
 1. **환경 설정**에서 Gemini API 키를 저장합니다. `GEMINI_API_KEY` 환경 변수도 사용할 수 있습니다.
 2. Pi에 있는 PDF의 경로를 입력하고 **MuPDF 열기 / 연결**을 누릅니다. 다음 실행에도 같은 경로를 사용하려면 **환경 설정 저장**을 누릅니다.

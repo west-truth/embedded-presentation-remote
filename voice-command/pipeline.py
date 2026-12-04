@@ -1,5 +1,6 @@
 """버튼과 음성을 받아 발표 도구를 실행하고 UI에 이벤트를 전달한다."""
 from collections import deque
+from contextlib import ExitStack
 from copy import deepcopy
 from dataclasses import asdict, dataclass
 import http.client
@@ -43,8 +44,16 @@ def check_drivers(alsa_device=DEFAULT_ALSA_DEVICE, *, meter=None):
 class VoiceJob:
     path: Path
     nav_seq: int
+    presentation_state: dict
+    timer_revision: int
     released_at: float
     stats: MicStreamStats | None = None
+
+
+class ButtonUnavailable(OSError):
+    def __init__(self, pin, error):
+        super().__init__(f"GPIO{pin} 버튼을 열 수 없습니다. {error}")
+        self.errno = error.errno
 
 
 class VoiceCommandController:
@@ -133,24 +142,36 @@ class VoiceCommandController:
 
     def open_pdf(self, path):
         with self.keyboard_lock:
+            if not self.presentation.launch_or_attach(path):
+                return False
             self.nav_seq += 1  # 열린 자료를 교체할 때 대기 중인 페이지 명령을 취소한다.
-            return self.presentation.launch_or_attach(path)
+            return True
 
     def focus_pdf(self):
         with self.keyboard_lock:
             return self.presentation.focus_window()
 
     def start(self):
-        with self._lifecycle_lock:
+        with self._lifecycle_lock, ExitStack() as startup:
             if self.running:
                 return False
+            pin = self.settings.button_pin
+            try:
+                edges = gpio.ButtonEvents(pin, self.settings.gpio_chip)
+            except OSError as error:
+                raise ButtonUnavailable(pin, error) from error
+            startup.callback(edges.close)
+
             warnings = []
-            if self.settings.pdf_path and not self.presentation.launch_or_attach(self.settings.pdf_path):
-                warnings.append("MuPDF 발표 창을 확보하지 못했습니다.")
+            if self.settings.pdf_path and (
+                    not self.presentation.window or self.presentation.visible_page(require_focus=False) is None):
+                if not self.open_pdf(self.settings.pdf_path):
+                    warnings.append("MuPDF 발표 창을 확보하지 못했습니다.")
             if self.presentation.window:
                 try:
                     with self.keyboard_lock:
                         self.keyboard.open()
+                    startup.callback(self.keyboard.close)
                 except OSError as error:
                     warnings.append(str(error))
             try:
@@ -161,15 +182,26 @@ class VoiceCommandController:
             status = check_drivers(self.settings.alsa_device, meter=meter)
             stop_event, jobs = threading.Event(), Queue(maxsize=2)
             directory = TemporaryDirectory(prefix="voice-command-")
+            startup.callback(directory.cleanup)
             self._directory, self._stop_event = directory, stop_event
             self._threads = [
                 threading.Thread(name="voice-worker", target=self.voice_worker, args=(jobs, stop_event)),
                 threading.Thread(name="timer-poll", target=self._poll_timer, args=(stop_event,)),
                 threading.Thread(name="buttons", target=self._buttons,
-                                 args=(jobs, stop_event, Path(directory.name), meter)),
+                                 args=(edges, jobs, stop_event, Path(directory.name), meter)),
             ]
-            for thread in self._threads:
-                thread.start()
+            try:
+                for thread in self._threads:
+                    thread.start()
+            except RuntimeError:
+                stop_event.set()
+                for thread in self._threads:
+                    if thread.ident is not None:
+                        thread.join()
+                self._threads.clear()
+                self._directory = self._stop_event = None
+                raise
+            startup.pop_all()  # 버튼 스레드와 stop()이 자원 정리를 맡는다.
         self.publish("drivers", status)
         for message in warnings:
             self.publish("warning", {"message": message})
@@ -214,6 +246,12 @@ class VoiceCommandController:
     def _command_state(self):
         with self.keyboard_lock:
             return self.nav_seq, self.presentation.snapshot(), self.timer.snapshot()["revision"]
+
+    def _presentation_changed(self, state, nav_seq):
+        if nav_seq != self.nav_seq:
+            return True
+        current = self.presentation.snapshot()
+        return any(current[key] != state[key] for key in ("window_id", "pdf", "current_page"))
 
     def _run_direct_tool(self, name, value, source):
         stop_event = self._stop_event
@@ -261,9 +299,7 @@ class VoiceCommandController:
             # System 2가 모델을 호출하는 동안에는 잠금을 잡지 않는다.
             with self.keyboard_lock:
                 check_active()
-                current = self.presentation.snapshot()
-                if (nav_seq != self.nav_seq or current["window_id"] != state["window_id"]
-                        or current["pdf"] != state["pdf"] or current["current_page"] != page):
+                if self._presentation_changed(state, nav_seq):
                     raise ValueError(STALE_MESSAGE)
                 self.keyboard.open()
                 focused_page = self.presentation.visible_page()
@@ -328,12 +364,7 @@ class VoiceCommandController:
             with self._state_lock:
                 self._state["timer_led"] = None
 
-    def _buttons(self, jobs, stop_event, directory, meter):
-        try:
-            edges = gpio.ButtonEvents(self.settings.button_pin, self.settings.gpio_chip)
-        except OSError as error:
-            self.publish("warning", {"message": str(error)})
-            return
+    def _buttons(self, edges, jobs, stop_event, directory, meter):
         led = None
         try:
             pin = self.settings.recording_led_pin
@@ -362,15 +393,14 @@ class VoiceCommandController:
                 led.close()
 
     def _queue_recording(self, path, reader, led, meter, jobs, stop_event):
-        with self.keyboard_lock:
-            nav_seq = self.nav_seq
+        nav_seq, state, revision = self._command_state()
         self.publish("input", {"source": "voice", "status": "recording"})
         queued = False
         try:
             result = self._record(path, reader, led, meter, stop_event)
             if result is not None:
                 released_at, stats = result
-                jobs.put_nowait(VoiceJob(path, nav_seq, released_at, stats))
+                jobs.put_nowait(VoiceJob(path, nav_seq, state, revision, released_at, stats))
                 queued = True
         except Full:
             self.publish("warning", {"message": "처리 대기 중인 음성 명령이 많습니다."})
@@ -457,9 +487,16 @@ class VoiceCommandController:
             self.publish("stt", {"text": "", "skipped": "녹음이 짧거나 입력이 너무 작습니다."})
             return
 
-        _, state, revision = self._command_state()
+        with self.keyboard_lock:
+            page_changed = self._presentation_changed(job.presentation_state, job.nav_seq)
+            timer_changed = self.timer.snapshot()["revision"] != job.timer_revision
+        if page_changed or timer_changed:
+            message = STALE_MESSAGE if page_changed else "명령 처리 생략 · 녹음 이후 타이머 상태가 바뀌었습니다."
+            return self._report_tool("none", "voice", ToolOutcome(False, message), job.released_at)
+
         started = time.monotonic()
         text = self.recognizer.recognize(samples).strip()
         self.publish("stt", {"text": text, "latency_ms": round((time.monotonic() - started) * 1000)})
         if text:
-            self._decide_and_run(text, state, job.nav_seq, revision, stop_event, "voice", job.released_at)
+            self._decide_and_run(text, job.presentation_state, job.nav_seq, job.timer_revision,
+                                 stop_event, "voice", job.released_at)

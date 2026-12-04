@@ -4,6 +4,7 @@ from queue import Queue
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import threading
 import time
 from types import SimpleNamespace
 import unittest
@@ -187,7 +188,8 @@ class MicCalibrationTests(unittest.TestCase):
 
     def test_failed_gain_adjustment_restores_original_setting(self):
         meter = Mock(card="USB", device=0)
-        meter.mixer.return_value = ": values=3"
+        meter.mixer.side_effect = lambda action, name, *_: "Mono: Playback [on]" if (
+            action, name) == ("sget", mic_calibrate.AGC) else ": values=3"
         low = mic_calibrate.SpeechLevels(-60, 1, -16, 0, -16)
         quiet = mic_calibrate.SpeechLevels(-60, 0)
         logs = []
@@ -197,7 +199,29 @@ class MicCalibrationTests(unittest.TestCase):
                 patch("modules.mic_calibrate.measure", side_effect=[low, quiet]):
             self.assertFalse(mic_calibrate.calibrate(progress=logs.append))
         meter.mixer.assert_any_call("cset", mic_calibrate.GAIN, "3")
+        agc_calls = [command for command in meter.mixer.call_args_list if command.args[1] == mic_calibrate.AGC]
+        self.assertEqual(agc_calls, [call("sget", mic_calibrate.AGC), call("sset", mic_calibrate.AGC, "off"),
+                                     call("sset", mic_calibrate.AGC, "on")])
         self.assertTrue(any("복원" in line for line in logs))
+
+    def test_cancelled_calibration_restores_agc(self):
+        meter = Mock(card="USB", device=0)
+        meter.mixer.side_effect = lambda action, name, *_: "Mono: Playback [on]" if (
+            action, name) == ("sget", mic_calibrate.AGC) else ": values=3"
+        cancel = threading.Event()
+
+        def measure(*_args):
+            cancel.set()
+            return mic_calibrate.SpeechLevels(-60, 1, -6, 0, -6)
+
+        with patch("modules.mic_calibrate.sys.platform", "linux"), \
+                patch("modules.mic_calibrate.AlsaStreamMeter", return_value=meter), \
+                patch("modules.mic_calibrate.gain_db", return_value=0), \
+                patch("modules.mic_calibrate.measure", side_effect=measure):
+            self.assertFalse(mic_calibrate.run_calibration(progress=Mock(), cancel=cancel).ok)
+        meter.mixer.assert_any_call("sset", mic_calibrate.AGC, "off")
+        meter.mixer.assert_called_with("sset", mic_calibrate.AGC, "on")
+        meter.set_energy_threshold.assert_not_called()
 
 
 class PresentationTests(unittest.TestCase):
@@ -251,7 +275,7 @@ class PresentationTests(unittest.TestCase):
             with patch("modules.presentation.sys.platform", "linux"), \
                     patch.dict(os.environ, {"DISPLAY": ":0"}), \
                     patch("modules.presentation.shutil.which", return_value="xdotool"), \
-                    patch("modules.presentation.read_slides", side_effect=OSError), \
+                    patch("modules.presentation.read_slides", return_value={1: "시작", 2: "내용", 3: "끝"}), \
                     patch.object(presentation, "_window_pdf", return_value=pdf.resolve()), \
                     patch("modules.presentation.xd", side_effect=xdotool), \
                     patch("modules.presentation.subprocess.Popen") as popen:
@@ -259,6 +283,28 @@ class PresentationTests(unittest.TestCase):
                 self.assertTrue(presentation.launch_or_attach(pdf))
                 self.assertEqual(popen.call_args.args[0], ["mupdf-gl", str(pdf.resolve())])
                 self.assertEqual(presentation.visible_page(require_focus=False), 1)
+
+    def test_failed_pdf_switch_preserves_previous_window_and_index(self):
+        with TemporaryDirectory() as folder:
+            old_pdf, new_pdf = (Path(folder) / name for name in ("old.pdf", "new.pdf"))
+            old_pdf.touch()
+            new_pdf.touch()
+            presentation = Presentation()
+            old_slides = {1: "처음", 2: "기존 슬라이드", 3: "끝"}
+            with patch("modules.presentation.sys.platform", "linux"), \
+                    patch.dict(os.environ, {"DISPLAY": ":0"}), \
+                    patch("modules.presentation.shutil.which", return_value="xdotool"), \
+                    patch("modules.presentation.read_slides", side_effect=[old_slides, OSError(), {1: "새 슬라이드"}]), \
+                    patch.object(presentation, "_find_window", side_effect=[("17", 3), None]), \
+                    patch.object(presentation, "_launch_window", return_value=None), \
+                    patch("modules.presentation.xd", return_value="old.pdf - 2/3"):
+                self.assertTrue(presentation.launch_or_attach(old_pdf))
+                original_state, index = presentation.snapshot(), presentation.index
+                for _ in range(2):  # 텍스트 추출 실패, 창 확보 실패
+                    self.assertFalse(presentation.launch_or_attach(new_pdf))
+                    self.assertEqual(presentation.snapshot(), original_state)
+                    self.assertIs(presentation.slides, old_slides)
+                    self.assertIs(presentation.index, index)
 
     def test_large_slide_index_uses_lexical_candidates(self):
         index = SlideIndex({page: "공통 제목" for page in range(1, 62)} | {15: "USB 마이크\n샘플링"})

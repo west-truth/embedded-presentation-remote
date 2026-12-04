@@ -28,8 +28,9 @@ class RegistryTests(unittest.TestCase):
 
     def test_metadata_and_automatic_prompt_registration(self):
         specs = self.registry.list_specs()
-        self.assertEqual([spec["id"] for spec in specs], list(range(1, 16)))
-        self.assertEqual(specs[8]["kind"], "system2")
+        by_id = {spec["id"]: spec for spec in specs}
+        self.assertTrue(set(range(1, 16)) <= by_id.keys())
+        self.assertEqual(by_id[9]["kind"], "system2")
         json.dumps(specs)
 
         handler = Mock(return_value=ToolOutcome(True, "완료"))
@@ -93,6 +94,18 @@ class RegistryTests(unittest.TestCase):
             self.choose.return_value = (page, {})
             self.assertFalse(self.execute("find_slide_by_content", text="USB").ok)
         self.keys.assert_not_called()
+
+
+    def test_system2_overlays_matching_body_on_short_catalog(self):
+        topic = "hrtimer 마감 예약"
+        index = SlideIndex({1: "개요", 2: f"타이머\n개념\n도식\n{topic}", 3: "마무리"})
+        self.context.presentation.index = index
+        self.assertNotIn(topic, index.catalog[2])
+        self.assertTrue(self.execute("find_slide_by_content", text="hrtimer 나오는 쪽").ok)
+        candidates = self.choose.call_args.args[1]
+        self.assertIn(topic, candidates[2])
+        self.assertEqual(candidates[1], index.catalog[1])
+        self.assertEqual(candidates[3], index.catalog[3])
 
 
 class DecisionTests(unittest.TestCase):

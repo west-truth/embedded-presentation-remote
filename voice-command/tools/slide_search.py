@@ -65,7 +65,7 @@ def find_slide_by_content(context, request):
     if not request.text.strip():
         return ToolOutcome(False, "찾을 슬라이드의 내용을 입력하세요.")
     index = context.presentation.index
-    candidates = index.catalog or index.candidates(request.text)
+    candidates = {**index.catalog, **index.candidates(request.text)}
     if not candidates:
         return ToolOutcome(False, "자료에서 관련 슬라이드 후보를 찾지 못했습니다.")
 

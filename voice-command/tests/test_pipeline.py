@@ -31,7 +31,7 @@ class FakePresentation:
         return {"pdf": "slides.pdf", "window_id": self.window, "page_count": self.page_count,
                 "current_page": self.page, "recent_pages": [self.page]}
 
-    def visible_page(self):
+    def visible_page(self, require_focus=True):
         return self.page
 
     def wait_for_page_update(self, before, command):
@@ -105,6 +105,21 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(all(not thread.is_alive() for thread in threads))
         edges.close.assert_called_once()
 
+    def test_start_keeps_session_window_then_uses_saved_pdf_if_it_is_gone(self):
+        saved_pdf = Path("saved.pdf")
+        self.controller.settings.pdf_path = saved_pdf
+        edges = Queue()
+        edges.close = Mock()
+        with patch("pipeline.gpio.ButtonEvents", return_value=edges), \
+                patch.object(self.controller, "open_pdf", return_value=True) as open_pdf:
+            self.assertTrue(self.controller.start())
+            self.assertTrue(self.controller.stop())
+            open_pdf.assert_not_called()
+            self.presentation.page = None
+            self.assertTrue(self.controller.start())
+            self.assertTrue(self.controller.stop())
+            open_pdf.assert_called_once_with(saved_pdf)
+
     def test_voice_worker_recognizes_pcm_and_executes_tool(self):
         self.recognizer.recognize.return_value = "첫 장 보여 줘"
         self.engine.decide.return_value = DecisionResult(3, "first_slide")
@@ -113,7 +128,7 @@ class PipelineTests(unittest.TestCase):
             with ThreadPoolExecutor() as pool:
                 stop = threading.Event()
                 jobs = Queue()
-                jobs.put(VoiceJob(path, 0, time.monotonic()))
+                jobs.put(self.voice_job(path))
                 done = threading.Event()
                 self.controller.subscribe(lambda e: done.set() if e["type"] == "tool" else None)
                 worker = pool.submit(self.controller.voice_worker, jobs, stop)
@@ -183,7 +198,7 @@ class PipelineTests(unittest.TestCase):
         self.controller.subscribe(lambda e: stale.set() if e["type"] == "tool"
                                   and e["data"]["source"] == "voice" else None)
         with TemporaryDirectory() as folder, ThreadPoolExecutor() as pool:
-            jobs.put(VoiceJob(self.write_pcm(folder, level=4000), 0, time.monotonic()))
+            jobs.put(self.voice_job(self.write_pcm(folder, level=4000)))
             worker = pool.submit(self.controller.voice_worker, jobs, stop)
             try:
                 self.assertTrue(started.wait(2))
@@ -198,6 +213,27 @@ class PipelineTests(unittest.TestCase):
                 worker.result(timeout=2)
         self.assertEqual(self.controller.snapshot()["last_tool"]["message"], STALE_MESSAGE)
         self.assertEqual(self.keyboard.send_command.call_args_list, [call("NEXT"), call("PREVIOUS")])
+
+    def test_recorded_voice_job_rejects_page_or_timer_change_in_queue(self):
+        with TemporaryDirectory() as folder:
+            for change in ("page", "timer"):
+                with self.subTest(change=change):
+                    path = self.write_pcm(folder, level=4000)
+                    jobs, stop = Queue(), threading.Event()
+                    with patch.object(self.controller, "_record", return_value=(time.monotonic(), None)):
+                        self.controller._queue_recording(path, None, None, None, jobs, stop)
+                    job = jobs.get_nowait()
+                    self.assertEqual(job.presentation_state["current_page"], self.presentation.page)
+                    self.assertEqual(job.timer_revision, self.controller.timer.snapshot()["revision"])
+                    if change == "page":
+                        self.presentation.page += 1  # MuPDF에서 직접 넘겼으므로 nav_seq는 그대로다.
+                    else:
+                        self.controller.run_manual_tool("set_timer", 90)
+                    result = self.controller._process_voice(job, stop)
+                    self.assertFalse(result.ok)
+                    self.assertIn("바뀌었습니다", result.message)
+        self.engine.decide.assert_not_called()
+        self.keyboard.send_command.assert_not_called()
 
     def test_button_runs_while_system2_waits_and_search_does_not_move_page(self):
         started, finish = threading.Event(), threading.Event()
@@ -237,7 +273,7 @@ class PipelineTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             for microphone, level in ((silent_stats, 4000), (None, 0)):
                 path = self.write_pcm(folder, level)
-                self.controller._process_voice(VoiceJob(path, 0, time.monotonic(), microphone),
+                self.controller._process_voice(self.voice_job(path, microphone),
                                                threading.Event())
                 self.assertIn("skipped", self.controller.snapshot()["last_stt"])
         self.assertEqual(self.controller.snapshot()["mic_stats"]["capture_seq"], 8)
@@ -248,7 +284,7 @@ class PipelineTests(unittest.TestCase):
         self.recognizer.recognize.return_value = ""
         stats = MicStreamStats(9, 8000, 25, 20, 4, 32768, 50, 16000)
         with TemporaryDirectory() as folder:
-            job = VoiceJob(self.write_pcm(folder, 4000), 0, time.monotonic(), stats)
+            job = self.voice_job(self.write_pcm(folder, 4000), stats)
             self.controller._process_voice(job, threading.Event())
         self.assertTrue(any("포화" in ev["data"].get("message", "") for ev in self.events))
         self.recognizer.recognize.assert_called_once()
@@ -265,6 +301,10 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([event["type"] for event in received], ["input", "tool"])
         self.assertEqual(controller.snapshot()["timer"]["state"], "RUNNING")
         self.assertFalse(controller.run_manual_tool("next_slide").ok)
+
+    def voice_job(self, path, stats=None):
+        nav_seq, state, revision = self.controller._command_state()
+        return VoiceJob(path, nav_seq, state, revision, time.monotonic(), stats)
 
     @staticmethod
     def write_pcm(folder, level):

@@ -47,7 +47,8 @@ class Presentation:
         self.window = None
         self.page_count = 0
         self.recent_pages = []
-        self.index = SlideIndex({})
+        self.slides = {}
+        self.index = SlideIndex(self.slides)
         self.lock = threading.RLock()
         self.process = None
 
@@ -55,33 +56,50 @@ class Presentation:
         """같은 경로를 연 MuPDF 창을 재사용하거나 새 창 ID를 확보한다."""
         pdf = Path(pdf_path).expanduser().resolve()
         with self.lock:
-            self.pdf, self.window = pdf, None
-            self.page_count = 0
-            self.recent_pages = []
-            self.index = SlideIndex({})
             if not pdf.is_file() or sys.platform != "linux" or not os.environ.get("DISPLAY"):
                 return False
             if not shutil.which("xdotool"):
                 return False
             try:
-                self.index = SlideIndex(read_slides(pdf))
+                slides = read_slides(pdf)
+                if not slides:
+                    return False
+                index = SlideIndex(slides)
             except (OSError, subprocess.SubprocessError, UnicodeError):
-                pass  # 페이지 조작은 창 제목만으로 가능하다.
-
-            if self._attach():
-                return True
-            try:
-                if self.process is None or self.process.poll() is not None or self.process.args[-1] != str(pdf):
-                    self.process = subprocess.Popen(["mupdf-gl", str(pdf)], stdin=subprocess.DEVNULL,
-                                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except OSError:
                 return False
-            deadline = time.monotonic() + 3
-            while time.monotonic() < deadline and self.process.poll() is None:
-                if self._attach():
-                    return True
-                time.sleep(.05)
-            return False
+
+            attachment = self._find_window(pdf)
+            if attachment is None:
+                launched = self._launch_window(pdf)
+                if launched is None:
+                    return False
+                attachment, self.process = launched
+
+            self.window, self.page_count = attachment
+            self.pdf, self.slides, self.index = pdf, slides, index
+            self.recent_pages = []
+            return True
+
+    def _launch_window(self, pdf):
+        try:
+            process = subprocess.Popen(["mupdf-gl", str(pdf)], stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return None
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline and process.poll() is None:
+            attachment = self._find_window(pdf)
+            if attachment is not None:
+                return attachment, process
+            time.sleep(.05)
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        return None
 
     @staticmethod
     def _window_pdf(window):
@@ -96,8 +114,9 @@ class Presentation:
         paths = [(cwd / arg).resolve() for arg in args[1:] if arg.lower().endswith(".pdf")]
         return paths[0] if len(paths) == 1 else None
 
-    def _title_pages(self, title):
-        name = self.pdf.name
+    @staticmethod
+    def _title_pages(title, pdf):
+        name = pdf.name
         short_name = "..." + name.encode("utf-8")[-50:].decode("utf-8", errors="replace")
         match = re.fullmatch(r"(.*) - (\d+)/(\d+)", title)
         if match and match[1].removesuffix("*") in (name, short_name):
@@ -106,20 +125,19 @@ class Presentation:
                 return page, count
         return None
 
-    def _attach(self):
+    def _find_window(self, pdf):
         try:
             windows = xd("search", "--name", r" - [0-9]+/[0-9]+$").splitlines()
         except (OSError, subprocess.SubprocessError):
-            return False
+            return None
         for window in windows:
             try:
-                pages = self._title_pages(xd("getwindowname", window))
-                if pages and self._window_pdf(window) == self.pdf:
-                    self.window, self.page_count = window, pages[1]
-                    return True
+                pages = self._title_pages(xd("getwindowname", window), pdf)
+                if pages and self._window_pdf(window) == pdf:
+                    return window, pages[1]
             except (OSError, subprocess.SubprocessError):
                 continue
-        return False
+        return None
 
     def focus_window(self):
         with self.lock:
@@ -141,7 +159,7 @@ class Presentation:
             if not self.window or (require_focus and not self.focus_window()):
                 return None
             try:
-                pages = self._title_pages(xd("getwindowname", self.window))
+                pages = self._title_pages(xd("getwindowname", self.window), self.pdf)
             except (OSError, subprocess.SubprocessError):
                 return None
             if pages and pages[1] == self.page_count:
