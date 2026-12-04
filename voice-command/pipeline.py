@@ -140,6 +140,8 @@ class VoiceCommandController:
     def configure(self, settings):
         if (settings.model_dir, settings.stt_threads) != (self.settings.model_dir, self.settings.stt_threads):
             self.recognizer = audio.SpeechRecognizer(settings.model_dir, settings.stt_threads)
+        if settings.alsa_device != self.settings.alsa_device:
+            self.speech_detector.noise_rms = None
         self.settings = settings
 
     def open_pdf(self, path):
@@ -439,8 +441,11 @@ class VoiceCommandController:
                     break
         finally:
             self._recording_light(led, False)
-            tail = audio.RECORDING_TAIL_SECONDS if ready and released_at is not None else 0
-            status = audio.stop_recording(process, 0 if stop_event.is_set() else tail)
+            tail = 0
+            if released_at is not None and not stop_event.is_set():
+                remaining = audio.MAX_RECORDING_SECONDS - (time.monotonic() - started)
+                tail = min(audio.RECORDING_TAIL_SECONDS, max(0, remaining))
+            status = audio.stop_recording(process, tail)
 
         if stop_event.is_set():
             return None
@@ -479,7 +484,9 @@ class VoiceCommandController:
     def _process_voice(self, job, stop_event):
         self.publish("input", {"source": "voice", "status": "recorded"})
         stats = job.stats
-        if stats is not None:
+        if stats is None:
+            self.publish("mic_stats", None)
+        else:
             self.publish("mic_stats", {**asdict(stats), "max_run_ms": stats.max_run_ms,
                                        "peak_percent": round(stats.peak_percent, 1)})
             if stats.clip_windows >= 3:
@@ -510,6 +517,6 @@ class VoiceCommandController:
         text = self.recognizer.recognize(detection.samples).strip()
         self.publish("stt", {"text": text, "latency_ms": round((time.monotonic() - started) * 1000),
                              "cropped_ms": detection.cropped_ms, **vad_summary})
-        if text:
+        if any(ch.isalnum() for ch in text):
             self._decide_and_run(text, job.presentation_state, job.nav_seq, job.timer_revision,
                                  stop_event, "voice", job.released_at)

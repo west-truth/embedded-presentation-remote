@@ -21,7 +21,8 @@ function selectedTool(id: number | undefined, name: string | undefined) {
 }
 
 function micDetail(mic: NonNullable<DashboardState['mic_stats']>) {
-  return `피크 ${mic.peak_percent}% · AC 활성 ${mic.active_windows}/${mic.total_windows}창 (최장 ${mic.max_run_ms}ms)`;
+  const longest = mic.max_run_ms != null ? ` (최장 ${mic.max_run_ms}ms)` : '';
+  return `피크 ${mic.peak_percent}% · AC 활성 ${mic.active_windows}/${mic.total_windows}창${longest}`;
 }
 
 function sttDetail(stt: NonNullable<DashboardState['last_stt']>) {
@@ -141,7 +142,7 @@ function logText(event: RemoteEvent) {
       .filter(Boolean).join(' · ');
     case 'decision': return event.data.error || selectedTool(event.data.tool_id, event.data.tool_name);
     case 'tool': return `${event.data.tool_name} · ${event.data.message}`;
-    case 'mic_stats': return micDetail(event.data);
+    case 'mic_stats': return event.data ? micDetail(event.data) : '이번 녹음의 커널 통계 없음';
     case 'warning': return event.data.message;
     case 'running': return event.data.running ? '리모컨 시작' : '리모컨 중지';
     case 'drivers': return 'GPIO 및 USB 마이크 드라이버 확인';

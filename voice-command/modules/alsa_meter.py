@@ -19,7 +19,7 @@ class MicStreamStats:
     stream_peak: int
     stream_clipped: int
     stream_rate: int
-    max_run_windows: int = 0
+    max_run_windows: int | None = None
 
     @property
     def supported(self):
@@ -31,7 +31,7 @@ class MicStreamStats:
 
     @property
     def max_run_ms(self):
-        return self.max_run_windows * 20
+        return None if self.max_run_windows is None else self.max_run_windows * 20
 
 
 def parse_alsa_target(alsa_device):

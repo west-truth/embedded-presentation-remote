@@ -51,8 +51,8 @@ interface MicStats {
   total_windows: number;
   clip_windows: number;
   peak_percent: number;
-  max_run_windows: number;
-  max_run_ms: number;
+  max_run_windows: number | null;
+  max_run_ms: number | null;
 }
 
 interface Input {
@@ -111,7 +111,7 @@ interface EventData {
   stt: STT;
   decision: Decision;
   tool: ToolResult;
-  mic_stats: MicStats;
+  mic_stats: MicStats | null;
   timer: Timer & { led: TimerLed | null };
   drivers: Drivers;
   running: { running: boolean };

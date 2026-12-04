@@ -156,7 +156,7 @@ class PipelineTests(unittest.TestCase):
         process.poll.return_value = None
 
         def record(path, device):
-            path.write_bytes(struct.pack("<hh", 4000, -4000) * 4000)
+            path.write_bytes(self.voice_pcm(4000))
             return process
 
         previous = MicStreamStats(3, 0, 0, 0, 0, 0, 0, 0)
@@ -196,12 +196,27 @@ class PipelineTests(unittest.TestCase):
                 return 0
 
             with patch("pipeline.audio.start_recording", return_value=process), \
-                    patch("pipeline.audio.stop_recording", side_effect=finish):
+                    patch("pipeline.audio.stop_recording", side_effect=finish) as stop:
                 self.controller._queue_recording(path, reader, None, None, jobs, threading.Event())
             job = jobs.get_nowait()
             self.assertEqual(job.path, path)
             self.assertIsNotNone(job.released_at)
             self.assertTrue(path.is_file())
+        stop.assert_called_once_with(process, .20)
+        reader.wait_release.assert_not_called()
+
+    def test_recording_tail_cannot_pass_five_second_cap(self):
+        reader = Mock()
+        reader.check_released.return_value = True
+        process = Mock(poll=Mock(return_value=None))
+        with TemporaryDirectory() as folder:
+            path = self.write_pcm(folder, 4000)
+            with patch("pipeline.audio.start_recording", return_value=process), \
+                    patch("pipeline.audio.stop_recording", return_value=0) as finish, \
+                    patch("pipeline.time.monotonic", side_effect=[100.0, 104.94, 104.95]):
+                result = self.controller._record(path, reader, None, None, threading.Event())
+        self.assertEqual(result[0], 104.94)
+        self.assertAlmostEqual(finish.call_args.args[1], .05)
         reader.wait_release.assert_not_called()
 
     def test_recording_cap_queues_valid_capture_before_waiting_for_release(self):
@@ -350,6 +365,30 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("발화를", stt["skipped"])
         self.assertEqual((stt["vad_method"], stt["speech_ms"], stt["total_ms"]), ("energy_fallback", 0, 500))
 
+    def test_punctuation_only_transcripts_never_trigger_decision(self):
+        with TemporaryDirectory() as folder:
+            for text in (".", "?", "...", "?! …"):
+                with self.subTest(text=text):
+                    self.recognizer.recognize.return_value = text
+                    path = self.write_pcm(folder, 4000)
+                    self.controller._process_voice(self.voice_job(path), threading.Event())
+                    self.assertEqual(self.controller.snapshot()["last_stt"]["text"], text)
+        self.engine.decide.assert_not_called()
+        self.assertIsNone(self.controller.snapshot()["last_tool"])
+
+    def test_missing_kernel_stats_clear_previous_capture_and_emit_null(self):
+        stats = MicStreamStats(3, 8000, 25, 15, 0, 1000, 0, 16000)
+        with TemporaryDirectory() as folder:
+            path = self.write_pcm(folder, 0)
+            self.controller._process_voice(self.voice_job(path, stats), threading.Event())
+            self.assertIsNone(self.controller.snapshot()["mic_stats"]["max_run_ms"])
+            self.controller._process_voice(self.voice_job(path), threading.Event())
+        self.assertIsNone(self.controller.snapshot()["mic_stats"])
+        mic_events = [event["data"] for event in self.events if event["type"] == "mic_stats"]
+        self.assertEqual(len(mic_events), 2)
+        self.assertEqual(mic_events[0]["capture_seq"], 3)
+        self.assertIsNone(mic_events[1])
+
     def test_clipping_reports_warning_and_retains_usable_speech(self):
         self.recognizer.recognize.return_value = ""
         stats = MicStreamStats(9, 8000, 25, 20, 4, 32768, 50, 16000, 17)
@@ -378,8 +417,12 @@ class PipelineTests(unittest.TestCase):
         nav_seq, state, revision = self.controller._command_state()
         return VoiceJob(path, nav_seq, state, revision, time.monotonic(), stats)
 
-    @staticmethod
-    def write_pcm(folder, level):
+    def write_pcm(self, folder, level):
         path = Path(folder) / "utterance.pcm"
-        path.write_bytes(struct.pack("<hh", level, -level) * 4000)
+        path.write_bytes(self.voice_pcm(level))
         return path
+
+    @staticmethod
+    def voice_pcm(level):
+        silence = b"\0\0" * 1600
+        return silence + struct.pack("<hh", level, -level) * 2400 + silence

@@ -10,12 +10,18 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from modules import vad
-from modules.audio import SAMPLE_RATE
+from modules.audio import SAMPLE_RATE, read_samples
 
 
-def tone(length, dbfs):
+def tone(length, dbfs, frequency=200):
     amplitude = np.sqrt(2) * 10 ** (dbfs / 20)
-    return (amplitude * np.sin(2 * np.pi * 200 * np.arange(length) / SAMPLE_RATE)).astype(np.float32)
+    return (amplitude * np.sin(2 * np.pi * frequency * np.arange(length) / SAMPLE_RATE)).astype(np.float32)
+
+
+def dense_utterance():
+    # Two vowel-like bands at the same frame RMS, with speech in every 20 ms frame.
+    frames = [tone(320, -45, frequency) for frequency in (450, 650, 1050, 1250, 1450)]
+    return np.repeat(np.asarray(frames), 2, axis=0).ravel()
 
 
 class EnergyVadTests(unittest.TestCase):
@@ -60,9 +66,43 @@ class EnergyVadTests(unittest.TestCase):
                                               (samples - samples.mean())[result.start_ms * 16:result.end_ms * 16])
 
     def test_short_clip_full_of_speech_does_not_bias_its_noise_floor(self):
-        result = self.detector.detect(tone(200 * 16, -45))
+        samples = dense_utterance()
+        rms = np.sqrt(np.mean(samples.reshape(-1, 320) ** 2, axis=1))
+        self.assertLess(float(rms.max() / rms.min()), 1.01)
+        result = self.detector.detect(samples)
         self.assertEqual((result.start_ms, result.end_ms), (0, 200))
         self.assertEqual(result.speech_ms, 200)
+
+    def test_steady_fan_and_background_are_rejected_on_both_sides_of_half_second(self):
+        rng = np.random.default_rng(42)
+        for duration in (400, 480, 500, 520):
+            length = duration * 16
+            for samples in (tone(length, -37, 100), rng.normal(0, .014, length)):
+                with self.subTest(duration=duration, level=float(np.std(samples))):
+                    self.assertIsNone(self.detector.detect(samples).samples)
+
+    def test_calibrated_noise_floor_controls_energy_threshold(self):
+        samples = dense_utterance()
+        self.assertIsNotNone(vad.SpeechDetector(noise_rms=.001).detect(samples).samples)
+        self.assertIsNone(vad.SpeechDetector(noise_rms=.003).detect(samples).samples)
+        fan = tone(400 * 16, -37, 100)
+        self.assertIsNone(vad.SpeechDetector(noise_rms=.014).detect(fan).samples)
+
+    def test_pcm_clipping_is_counted_before_dc_removal(self):
+        raw = np.full(16000, 10000, dtype="<i2")
+        raw[4800:8000] += np.rint(tone(3200, -25) * 32768).astype("<i2")
+        raw[5000:5032] = 32767
+        raw[6000:6016] = -32768
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "offset-clipping.pcm"
+            path.write_bytes(raw.tobytes())
+            samples = read_samples(path)
+        self.assertEqual(samples[5000], 32767 / 32768)
+        self.assertEqual(samples[6000], -1)
+        result = self.detector.detect(samples)
+        self.assertEqual(result.clipped_ratio, 48 / 16000)
+        np.testing.assert_array_equal(result.samples,
+                                      (samples - samples.mean())[result.start_ms * 16:result.end_ms * 16])
 
     def test_too_short_and_fully_clipped_recordings_are_rejected(self):
         samples = np.full(124 * 16, .01, dtype=np.float32)
@@ -96,9 +136,28 @@ class SileroVadTests(unittest.TestCase):
     def test_missing_sherpa_falls_back_even_if_model_exists(self):
         with patch("modules.vad.find_vad_model", return_value=Path(vad.MODEL_NAME)), \
                 patch.dict(sys.modules, {"sherpa_onnx": None}):
-            result = vad.SpeechDetector().detect(tone(3200, -45))
+            result = vad.SpeechDetector().detect(dense_utterance())
         self.assertEqual(result.method, "energy_fallback")
         self.assertEqual(result.speech_ms, 200)
+
+    def test_failed_silero_load_is_logged_and_cached_once(self):
+        for error in (RuntimeError, OSError, ValueError):
+            with self.subTest(error=error):
+                config = SimpleNamespace(silero_vad=SimpleNamespace())
+                sherpa = SimpleNamespace(VadModelConfig=Mock(return_value=config),
+                                         VoiceActivityDetector=Mock(side_effect=error("bad model")))
+                with patch("modules.vad.find_vad_model", return_value=Path(vad.MODEL_NAME)), \
+                        patch.dict(sys.modules, {"sherpa_onnx": sherpa}):
+                    detector = vad.SpeechDetector()
+                    self.assertTrue(detector.silero_ready())
+                    with self.assertLogs("modules.vad", level="WARNING") as logs:
+                        for _ in range(2):
+                            result = detector.detect(dense_utterance())
+                            self.assertEqual(result.method, "energy_fallback")
+                            self.assertEqual(result.speech_ms, 200)
+                    self.assertFalse(detector.silero_ready())
+                sherpa.VoiceActivityDetector.assert_called_once()
+                self.assertEqual(len(logs.output), 1)
 
     def test_collects_all_segments_including_flush_and_preserves_gap(self):
         segments = [SimpleNamespace(start=3200, samples=[0.0] * 2400),

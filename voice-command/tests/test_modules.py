@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 from queue import Queue
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -63,15 +64,45 @@ class ConfigAndAudioTests(unittest.TestCase):
             with self.assertLogs("modules.audio", level="WARNING"):
                 self.assertIsNone(audio.read_samples(path))
 
-    def test_quiet_pcm_survives_read_and_dc_is_removed(self):
+    def test_quiet_pcm_survives_read_and_preserves_dc(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "quiet.pcm"
             path.write_bytes(np.tile(np.array([90, 110], dtype="<i2"), 1000).tobytes())
             samples = audio.read_samples(path)
             self.assertEqual(samples.dtype, np.float32)
-            np.testing.assert_array_equal(samples, np.tile([-10, 10], 1000) / 32768)
+            np.testing.assert_array_equal(samples, np.tile([90, 110], 1000) / 32768)
             path.write_bytes(path.read_bytes()[:-2])
             self.assertIsNone(audio.read_samples(path))
+
+    def test_only_app_sent_sigint_allows_expected_arecord_exit(self):
+        cases = (
+            (True, 1, b"", 0),
+            (True, 1, b" \n", 0),
+            (True, 1, b"Interrupted system call", 0),
+            (True, -signal.SIGINT, b"", 0),
+            (True, 1, b"I/O error", 1),
+            (False, 1, b"", 1),
+            (False, 1, b"Interrupted system call", 1),
+            (False, -signal.SIGINT, b"", -signal.SIGINT),
+        )
+        for running, status, stderr, expected in cases:
+            with self.subTest(running=running, status=status, stderr=stderr):
+                process = Mock(returncode=status)
+                process.poll.return_value = None if running else status
+                process.communicate.return_value = (None, stderr)
+                self.assertEqual(audio.stop_recording(process), expected)
+                if running:
+                    process.send_signal.assert_called_once_with(signal.SIGINT)
+                else:
+                    process.send_signal.assert_not_called()
+
+    def test_forced_recorder_kill_keeps_error_status(self):
+        process = Mock(returncode=1)
+        process.poll.return_value = None
+        process.communicate.side_effect = [subprocess.TimeoutExpired("arecord", 1), (None, b"")]
+        self.assertEqual(audio.stop_recording(process), 1)
+        process.send_signal.assert_called_once_with(signal.SIGINT)
+        process.kill.assert_called_once()
 
 
 class CandidatesTests(unittest.TestCase):
@@ -182,11 +213,14 @@ class DriverTests(unittest.TestCase):
             stats = meter.read_stats()
             self.assertTrue(stats.supported)
             self.assertEqual(stats.active_windows, 20)
-            self.assertEqual((stats.max_run_windows, stats.max_run_ms), (0, 0))
+            self.assertEqual((stats.max_run_windows, stats.max_run_ms), (None, None))
             command.return_value = output + ",11"
             updated = meter.read_stats()
             self.assertEqual((updated.max_run_windows, updated.max_run_ms), (11, 220))
-            self.assertEqual(vars(stats), {**vars(updated), "max_run_windows": 0})
+            self.assertEqual(vars(stats), {**vars(updated), "max_run_windows": None})
+            command.return_value = output + ",0"
+            zero_run = meter.read_stats()
+            self.assertEqual((zero_run.max_run_windows, zero_run.max_run_ms), (0, 0))
             self.assertTrue(meter.supports("Mic Check Stats"))
             self.assertIn("iface=PCM,name=Mic Check Stats,device=2", command.call_args.args[0])
 
@@ -223,6 +257,16 @@ class MicCalibrationTests(unittest.TestCase):
                 self.assertEqual(levels.speech_seconds, 0)
                 self.assertIsNone(levels.peak_dbfs)
 
+    def test_calibration_uses_ac_speech_peak_and_raw_headroom_and_clipping(self):
+        rate = mic_calibrate.RATE
+        quiet = np.full(rate, 16384, dtype="<i2")
+        speech = np.tile(np.array([16384, 32767], dtype="<i2"), rate // 2)
+        levels = mic_calibrate.analyze_pcm(quiet.tobytes() + speech.tobytes())
+        self.assertEqual(levels.speech_seconds, 1)
+        self.assertAlmostEqual(levels.peak_dbfs, -12.04, places=2)
+        self.assertAlmostEqual(levels.max_dbfs, 0, places=2)
+        self.assertEqual(levels.clip_percent, 50)
+
     def test_background_warning_checks_relative_and_absolute_noise(self):
         rate, frame = mic_calibrate.RATE, mic_calibrate.FRAME_SAMPLES
         pcm = np.tile(np.array([10, -10], dtype="<i2"), 5 * rate // 2)
@@ -254,6 +298,7 @@ class MicCalibrationTests(unittest.TestCase):
         self.assertTrue(result.ok)
         self.assertTrue(result.threshold_applied)
         self.assertGreater(result.energy_threshold, 0)
+        self.assertAlmostEqual(result.noise_rms, .001)
         self.assertTrue(any("보정 완료" in line for line in logs))
         meter.set_energy_threshold.assert_called_once()
 

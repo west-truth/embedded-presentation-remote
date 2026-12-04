@@ -37,23 +37,27 @@ def start_recording(path, device):
 
 
 def stop_recording(process, tail_seconds=0):
+    sent_sigint = False
     if process.poll() is None and tail_seconds:
         time.sleep(tail_seconds)
     if process.poll() is None:
         process.send_signal(signal.SIGINT)
+        sent_sigint = True
     try:
         _, errors = process.communicate(timeout=1)
     except subprocess.TimeoutExpired:
         process.kill()
-        _, errors = process.communicate()
+        process.communicate()
+        return process.returncode
     status = process.returncode
-    if status == -signal.SIGINT or (status == 1 and b"Interrupted system call" in errors):
+    if sent_sigint and (status == -signal.SIGINT or (
+            status == 1 and (not errors.strip() or b"Interrupted system call" in errors))):
         return 0
     return status
 
 
 def read_samples(path):
-    """길이와 포화를 확인하고 DC를 제거한 16kHz float32 PCM을 반환한다."""
+    """길이와 포화를 확인하고 원본을 16kHz float32 PCM으로 변환한다."""
     import numpy as np
 
     pcm = Path(path).read_bytes()
@@ -65,8 +69,7 @@ def read_samples(path):
         LOG.warning("마이크 입력 포화 · 전체 샘플의 %.1f%%", 100 * clipped)
     if clipped == 1:
         return None
-    samples = samples.astype(np.float32) / 32768
-    return samples - np.mean(samples)
+    return samples.astype(np.float32) / 32768
 
 
 def find_model_dir(configured=None):

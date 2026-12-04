@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 from pathlib import Path
 from typing import Literal, TYPE_CHECKING
 
@@ -17,6 +18,7 @@ ENERGY_FRAME = SAMPLE_RATE // 50
 MIN_AC_RMS = 0.0025
 PRE_ROLL = SAMPLE_RATE * 100 // 1000
 POST_ROLL = SAMPLE_RATE * 150 // 1000
+LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -45,16 +47,30 @@ def _milliseconds(sample_count):
     return round(sample_count * 1000 / SAMPLE_RATE)
 
 
-def _energy_segments(samples):
+def _speech_band_varies(frames):
+    import numpy as np
+
+    # FFT bins are 50 Hz apart for these 20 ms frames.
+    power = np.abs(np.fft.rfft(frames * np.hanning(ENERGY_FRAME), axis=1)) ** 2
+    total = np.maximum(power.sum(axis=1), np.finfo(power.dtype).tiny)
+    shares = np.column_stack((power[:, 6:20].sum(axis=1), power[:, 20:70].sum(axis=1))) / total[:, None]
+    low, high = np.percentile(shares, (20, 90), axis=0)
+    return np.any(high - low >= .2)
+
+
+def _energy_segments(samples, noise_rms=None):
     import numpy as np
 
     frames = samples[:len(samples) // ENERGY_FRAME * ENERGY_FRAME].reshape(-1, ENERGY_FRAME)
     frames_ac = frames - np.mean(frames, axis=1, keepdims=True)
     rms = np.sqrt(np.mean(frames_ac ** 2, axis=1))
-    # A short clip can contain speech in nearly every frame. Limit its noise estimate.
-    ceiling = .0015 if len(samples) <= SAMPLE_RATE // 2 else .02
-    noise = float(np.clip(np.percentile(rms, 20), .0003, ceiling))
-    active = rms >= max(MIN_AC_RMS, 2.5 * noise)
+    if noise_rms is None:
+        noise_rms, loud = np.percentile(rms, (20, 90))
+        # A dense utterance can raise the floor. Relax it when levels or speech bands change.
+        if loud >= MIN_AC_RMS and (loud >= 1.8 * max(noise_rms, .0003)
+                                   or _speech_band_varies(frames_ac[rms >= MIN_AC_RMS])):
+            noise_rms = min(noise_rms, .25 * loud)
+    active = rms >= max(MIN_AC_RMS, 2.5 * noise_rms)
     qualified = np.zeros_like(active)
     counts = np.convolve(active.astype(np.int8), np.ones(4, dtype=np.int8), mode="valid")
     for start in np.flatnonzero(counts >= 3):
@@ -64,15 +80,21 @@ def _energy_segments(samples):
 
 
 class SpeechDetector:
-    def __init__(self, model_path=None):
+    def __init__(self, model_path=None, *, noise_rms: float | None = None):
         self.model_path = model_path
+        self.noise_rms = noise_rms
         self._vad = None
+        self._failed_model = None
+
+    def silero_ready(self):
+        model = find_vad_model(self.model_path)
+        return model is not None and model != self._failed_model
 
     def _silero(self):
         if self._vad is not None:
             return self._vad
         model = find_vad_model(self.model_path)
-        if model is None:
+        if model is None or model == self._failed_model:
             return None
         try:
             import sherpa_onnx
@@ -88,9 +110,13 @@ class SpeechDetector:
         config.sample_rate = SAMPLE_RATE
         config.num_threads = 1
         config.provider = "cpu"
-        self._vad = sherpa_onnx.VoiceActivityDetector(
-            config, buffer_size_in_seconds=MAX_RECORDING_SECONDS + 1,
-        )
+        try:
+            self._vad = sherpa_onnx.VoiceActivityDetector(
+                config, buffer_size_in_seconds=MAX_RECORDING_SECONDS + 1,
+            )
+        except (RuntimeError, OSError, ValueError) as error:
+            self._failed_model = model
+            LOG.warning("Silero VAD 모델 로드 실패 · 에너지 감지로 전환 · %s", error)
         return self._vad
 
     @staticmethod
@@ -131,7 +157,10 @@ class SpeechDetector:
             return SpeechDetectionResult(None, method, 0, 0, total_ms, 0, 0, clipped, reason)
 
         samples = samples - np.mean(samples)
-        segments = self._silero_segments(vad, samples) if vad is not None else _energy_segments(samples)
+        if vad is not None:
+            segments = self._silero_segments(vad, samples)
+        else:
+            segments = _energy_segments(samples, self.noise_rms)
         if not segments:
             return SpeechDetectionResult(None, method, 0, 0, total_ms, 0, 0, clipped,
                                          "발화를 감지하지 못했습니다.")

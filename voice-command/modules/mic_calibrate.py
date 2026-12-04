@@ -38,6 +38,7 @@ class CalibrationResult:
     peak_dbfs: float | None = None
     energy_threshold: int | None = None
     threshold_applied: bool = False
+    noise_rms: float | None = None
 
 
 def check_cancel(cancel):
@@ -70,11 +71,12 @@ def analyze_pcm(pcm):
         return SpeechLevels(noise_dbfs, speech_seconds, noise_unstable=noise_unstable)
 
     speech = frames[quiet_frames:][active]
-    peaks = np.max(np.abs(samples[quiet_frames:][active]), axis=1)
+    ac_peaks = np.max(np.abs(frames_ac[quiet_frames:][active]), axis=1)
+    raw_peak = np.max(np.abs(samples[quiet_frames:][active]))
     clipped = np.count_nonzero((speech == -32768) | (speech == 32767))
     return SpeechLevels(noise_dbfs, speech_seconds,
-                        20 * math.log10(float(np.percentile(peaks, 95))),
-                        100 * clipped / speech.size, 20 * math.log10(float(np.max(peaks))),
+                        20 * math.log10(float(np.percentile(ac_peaks, 95))),
+                        100 * clipped / speech.size, 20 * math.log10(float(raw_peak)),
                         noise_unstable)
 
 
@@ -199,7 +201,8 @@ def _calibrate(alsa_device, progress, cancel):
                 return CalibrationResult(False, "말소리를 충분히 감지하지 못했습니다.", start_db)
             clipped = levels.clip_percent >= .1
             if not clipped and lower <= levels.peak_dbfs <= upper:
-                threshold = round((minimum_speech_level(10 ** (levels.noise_dbfs / 20)) * 32768) ** 2)
+                noise_rms = 10 ** (levels.noise_dbfs / 20)
+                threshold = round((minimum_speech_level(noise_rms) * 32768) ** 2)
                 threshold = min(1 << 30, max(1, threshold))
                 threshold_applied = meter.set_energy_threshold(threshold)
                 if threshold_applied:
@@ -211,7 +214,7 @@ def _calibrate(alsa_device, progress, cancel):
                 accepted = True
                 progress(message)
                 return CalibrationResult(True, message, current_db, levels.peak_dbfs, threshold,
-                                         threshold_applied)
+                                         threshold_applied, noise_rms)
             if attempt == 2:
                 break
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from queue import Queue
 from tempfile import TemporaryDirectory
 import threading
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, call, patch
 import sys
@@ -106,14 +107,28 @@ class ServerTests(unittest.TestCase):
         self.assertTrue(set(range(1, 16)) <= by_id.keys())
         self.assertEqual(by_id[9]["kind"], "system2")
 
-    def test_state_reports_silero_model_file_availability(self):
+    def test_state_reports_silero_file_and_cached_load_failure(self):
         project = self.home / "voice-command"
         model = project / "model" / "silero_vad.onnx"
         model.parent.mkdir(parents=True)
-        with patch("modules.vad.PROJECT_DIR", project):
+        sherpa = SimpleNamespace(VadModelConfig=lambda: SimpleNamespace(silero_vad=SimpleNamespace()),
+                                 VoiceActivityDetector=Mock(side_effect=RuntimeError("bad ONNX")))
+        with patch("modules.vad.PROJECT_DIR", project), patch.dict(sys.modules, {"sherpa_onnx": sherpa}):
             self.assertFalse(self.get_json("/api/state")["vad_model_ready"])
             model.touch()
             self.assertTrue(self.get_json("/api/state")["vad_model_ready"])
+            with self.assertLogs("modules.vad", level="WARNING"):
+                self.assertIsNone(self.controller.speech_detector._silero())
+            self.assertFalse(self.get_json("/api/state")["vad_model_ready"])
+        sherpa.VoiceActivityDetector.assert_called_once()
+
+    def test_cleared_mic_stats_are_sent_to_the_ui_as_null(self):
+        response = self.stream()
+        self.controller.publish("mic_stats", {"max_run_windows": 3, "max_run_ms": 60})
+        self.assertEqual(self.next_event(response, "mic_stats")["data"]["max_run_ms"], 60)
+        self.controller.publish("mic_stats", None)
+        self.assertIsNone(self.next_event(response, "mic_stats")["data"])
+        self.assertIsNone(self.get_json("/api/state")["mic_stats"])
 
     def test_config_persists_settings_and_never_exposes_key(self):
         key = "AIza-fake-value-1234"
@@ -186,7 +201,7 @@ class ServerTests(unittest.TestCase):
         def calibrate(device, progress, cancel):
             progress("지금 한 문장을 말해 주세요.")
             release.wait(timeout=2)
-            return mic_calibrate.CalibrationResult(True, "보정 완료", 1.5, -6.1, 9664, True)
+            return mic_calibrate.CalibrationResult(True, "보정 완료", 1.5, -6.1, 9664, True, .0012)
 
         with patch("server.mic_calibrate.run_calibration", side_effect=calibrate):
             response = self.stream()
@@ -202,6 +217,9 @@ class ServerTests(unittest.TestCase):
         measured = self.get_json("/api/state")["calibration"]
         self.assertEqual(measured["result"]["peak_dbfs"], -6.1)
         self.assertEqual(len(measured["logs"]), 1)
+        self.assertEqual(self.controller.speech_detector.noise_rms, .0012)
+        self.post("/api/config", {"alsa_device": "hw:Other,0"})
+        self.assertIsNone(self.controller.speech_detector.noise_rms)
 
     def test_remote_lifecycle_checks_and_safe_led_fallback(self):
         edges = Queue()
